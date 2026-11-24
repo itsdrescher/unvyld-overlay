@@ -138,6 +138,8 @@ const CONFIG = {
     title: "GTA VI · STRAFEN",    // Überschrift der Strafen-Tafel
     doneAction: "GTA Spielszene", // Streamer.bot-Aktion, die nach der letzten erledigten Challenge zurückschaltet (leer = aus)
     backDelaySec: 3,              // so viele Sekunden nach !done zurückschalten
+    // Strafen-Tafel in der Spielszene: blendet sich nur zeitweise ein (Adresse mit ?always = immer sichtbar)
+    tafel: { everySec: 120, showSec: 10, onChallengeSec: 12 },
     list: [
       { id: "tod",       label: "Wasted",           icon: "💀", exercise: "burpee", reps: 10 },
       { id: "verhaftet", label: "Busted",           icon: "🚔", exercise: "pushup", reps: 15 },

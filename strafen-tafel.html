@@ -36,6 +36,8 @@
   .total b { font: italic 900 40px var(--display); color: var(--volt); }
 
   /* Zeilen-Layout */
+  /* Ein-/Ausblenden wie die Socials-Karte (nur in der Spalten-Ansicht) */
+  body.auto #board { opacity: 0; transform: scale(.85); transform-origin: right center; }
   body.row #board { flex-direction: row; align-items: stretch; gap: 14px; padding: 12px 16px; }
   body.row h2 { flex-direction: column; justify-content: center; gap: 6px; }
   body.row #rows { flex-direction: row; }
@@ -54,6 +56,28 @@
 (() => {
   const params = new URLSearchParams(location.search);
   if (params.get("layout") === "row") document.body.classList.add("row");
+  // Spalten-Ansicht blendet sich nur zeitweise ein; ?always = immer sichtbar
+  const T = Object.assign({ everySec: 120, showSec: 10, onChallengeSec: 12 }, (Challenges.config.tafel || {}));
+  const auto = !document.body.classList.contains("row") && !params.has("always");
+  if (auto) document.body.classList.add("auto");
+  const board = document.getElementById("board");
+  let shown = false, hideTimer = null;
+  function show(sec) {
+    clearTimeout(hideTimer);
+    if (!shown) {
+      shown = true;
+      board.animate([{ opacity: 0, transform: "scale(.85)" }, { opacity: 1, transform: "scale(1)" }], { duration: 900, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+    }
+    hideTimer = setTimeout(hide, sec * 1000);
+  }
+  function hide() {
+    if (!shown) return; shown = false;
+    board.animate([{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(.85)" }], { duration: 900, easing: "cubic-bezier(.6,0,.8,.4)", fill: "forwards" });
+  }
+  if (auto) {
+    setTimeout(() => show(T.showSec), 3000);
+    setInterval(() => show(T.showSec), T.everySec * 1000);
+  }
   if (!window.obsstudio) document.body.classList.add("preview");
   const CH = Challenges.config;
   document.getElementById("title").textContent = CH.title;
@@ -69,6 +93,7 @@
       if (why === "challenge" && st.current && st.current.id === c.id) { el.classList.remove("hit"); void el.offsetWidth; el.classList.add("hit"); }
     });
     document.getElementById("total").textContent = `${st.reps} WDH.`;
+    if (auto && (why === "challenge" || why === "reset")) show(T.onChallengeSec);
   });
 })();
 </script>
