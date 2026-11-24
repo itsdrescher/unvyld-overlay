@@ -143,7 +143,6 @@ const CONFIG = {
     list: [
       { id: "tod",       label: "Wasted",           icon: "💀", exercise: "burpee", reps: 10 },
       { id: "verhaftet", label: "Busted",           icon: "🚔", exercise: "pushup", reps: 15 },
-      { id: "stern",     label: "Fahndungsstern",   icon: "⭐", exercise: "pushup", reps: 5 },
       { id: "crash",     label: "Auto geschrottet", icon: "💥", exercise: "squat",  reps: 10 },
       { id: "mission",   label: "Mission verkackt", icon: "❌", exercise: "jack",   reps: 20 },
     ],
