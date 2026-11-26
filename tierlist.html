@@ -41,6 +41,15 @@
   .item .em img { width: 58px; height: 58px; pointer-events: none; }
   .item.emoji { background: linear-gradient(160deg, #23262a, #15171a); }
   .item.dragging { opacity: .35; }
+  .item.txt { background: linear-gradient(160deg, #23262a, #15171a); display: flex; flex-direction: column; justify-content: center; padding: 6px 8px; }
+  .item.txt .cat { font: 800 10px Inter; letter-spacing: 1.5px; color: var(--volt); text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+  .item.txt .nm { position: static; background: none; padding: 0; white-space: normal; font-size: 21px; line-height: 1.02; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  #pool.compact .item { width: 122px; height: 58px; }
+  #pool.compact .item.txt .nm { font-size: 17px; }
+  #pool.compact .item .em img { width: 34px; height: 34px; }
+  #pool.compact .item .em { inset: 0 0 16px; }
+  #pool.compact .item .nm { font-size: 15px; }
+  .tools select { font: 800 13px Inter; color: var(--ink); background: var(--volt); border: 0; padding: 9px 10px; cursor: pointer; }
   .item .nm { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; font: italic 800 17px var(--display); background: linear-gradient(transparent, rgba(0,0,0,.85));
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }
   .item .x { position: absolute; right: 2px; top: 2px; width: 22px; height: 22px; display: none; place-items: center; background: rgba(0,0,0,.7); font: 900 14px Inter; cursor: pointer; }
@@ -55,7 +64,7 @@
   <div id="title" contenteditable="true" spellcheck="false">GTA VI · FAHRZEUGE</div>
   <div class="brand">UNVYLD TIERLIST</div>
   <div class="tools">
-    <button id="preset">Fahrzeug-Symbole</button>
+    <select id="list" title="Welche Liste?"></select>
     <label>+ Bilder<input type="file" id="file" accept="image/*" multiple hidden></label>
     <button id="png">Als Bild speichern</button>
     <button id="back">Alle zurück</button>
@@ -74,26 +83,69 @@
     `<div class="tier"><div class="lab" contenteditable="true" spellcheck="false" style="background:${bg};color:${fg}">${t}</div><div class="drop" data-tier="${t}"></div></div>`).join("");
 
   // ---------- Speicher (IndexedDB, Bilder können groß sein) ----------
-  let db, items = [], meta = { title: null, labels: {} };
+  // ---------- Listen (jede hat ihr eigenes Ranking und ihren Titel) ----------
+  const T = (cat, names) => names.map(n => ({ cat, name: n }));
+  const LISTS = {
+    fahrzeuge: { name: "Fahrzeuge", title: "GTA VI · FAHRZEUGE", items: [["🏎️","Sportwagen"],["🚗","Muscle Car"],["🚙","SUV"],["🛻","Pickup"],["🏍️","Motorrad"],["🚲","Fahrrad"],["🚚","LKW"],["🚓","Polizeiauto"],
+      ["🚤","Boot"],["🌊","Jetski"],["⛵","Segelboot"],["✈️","Flugzeug"],["🚁","Helikopter"],["🛩️","Kleinflugzeug"],["🚜","Traktor"],["🛵","Roller"]].map(([emoji, name]) => ({ emoji, name })) },
+    waffen: { name: "Waffen", title: "GTA VI · WAFFEN", items: [
+      ...T("Pistole", ["Girardi ES9", "Klose K17", "Duke 1992", "Mustang .357", "Morgan Revolver"]),
+      ...T("MP", ["Wortham W-10", "Vom Feuer VF5", "BZI Vatra"]),
+      ...T("Schrotflinte", ["Moreland 850", "Gorse 425", "Super400", "KVGA-12"]),
+      ...T("Sturmgewehr", ["Duke 556", "KZ-59", "Heathen", "VF-G1"]),
+      ...T("Taktisch", ["H&L Mediator", "Wortham W-14", "Hillinger M306"]),
+      ...T("Sniper", ["Laird 350", "Shrewsbury SM-69", "Shrewsbury SMS-01", "Fairview FF-SR", "Fairview FF-50"]),
+      ...T("Jagd", ["Wortham W-22"]),
+      ...T("MG", ["Goodwin LMG 6", "ADB M350"]),
+      ...T("Werfer", ["Hillinger Boomer", "Deever Tech GLR40", "Hauners H-AT"]) ] },
+    waffenarten: { name: "Waffenarten", title: "GTA VI · WAFFENARTEN", items: T("Klasse", ["Pistolen", "MPs", "Schrotflinten", "Sturmgewehre", "Taktische Gewehre", "Scharfschützen", "MGs", "Werfer", "Nahkampf", "Wurfwaffen"]) },
+    orte: { name: "Orte", title: "GTA VI · ORTE", items: T("Leonida", ["Vice City", "Leonida Keys", "Grassrivers", "Port Gellhorn", "Ambrosia", "Mount Kalaga"]) },
+    eigene: { name: "Eigene Liste", title: "GTA VI · TIERLIST", items: [] },
+  };
+  const sel = document.getElementById("list");
+  sel.innerHTML = Object.entries(LISTS).map(([k, l]) => `<option value="${k}">Liste: ${l.name}</option>`).join("");
+  const uid = () => "e" + Date.now() + Math.random().toString(36).slice(2, 7);
+  const seed = key => LISTS[key].items.filter(p => !items.some(x => x.name === p.name && (x.emoji || "") === (p.emoji || "")))
+    .forEach(p => items.push(Object.assign({ id: uid(), tier: null }, p)));
+
+  let db, items = [], cur = "fahrzeuge", meta = { title: null, labels: {}, list: "fahrzeuge", titles: {}, seeded: {} };
   const open = indexedDB.open("unvyld-tierlist", 1);
   open.onupgradeneeded = () => open.result.createObjectStore("kv");
   open.onsuccess = () => { db = open.result; load(); };
   open.onerror = () => render();
   function tx(mode) { return db.transaction("kv", mode).objectStore("kv"); }
   function save() {
-    meta.title = document.getElementById("title").textContent;
+    meta.titles = meta.titles || {}; meta.titles[cur] = document.getElementById("title").textContent; meta.list = cur;
     meta.labels = {}; document.querySelectorAll(".tier").forEach(t => meta.labels[t.querySelector(".drop").dataset.tier] = t.querySelector(".lab").textContent);
-    if (db) { tx("readwrite").put(items, "items"); tx("readwrite").put(meta, "meta"); }
+    if (db) { tx("readwrite").put(items, "items:" + cur); tx("readwrite").put(meta, "meta"); }
   }
   function load() {
-    const r1 = tx("readonly").get("items"), r2 = tx("readonly").get("meta");
-    r1.onsuccess = () => { items = r1.result || []; r2.onsuccess = () => {
-      meta = r2.result || meta;
-      if (meta.title) document.getElementById("title").textContent = meta.title;
+    const r = tx("readonly").get("meta");
+    r.onsuccess = () => {
+      meta = Object.assign(meta, r.result || {}); meta.titles = meta.titles || {}; meta.seeded = meta.seeded || {};
+      // alte Version: eine einzige Liste unter "items" → wird zur Fahrzeug-Liste
+      if (r.result && !r.result.list) { meta.titles.fahrzeuge = r.result.title; meta.seeded.fahrzeuge = true; }
       document.querySelectorAll(".tier").forEach(t => { const k = t.querySelector(".drop").dataset.tier; if (meta.labels && meta.labels[k]) t.querySelector(".lab").textContent = meta.labels[k]; });
-      render();
-    }; };
+      const legacy = tx("readonly").get("items");
+      legacy.onsuccess = () => {
+        if (legacy.result && legacy.result.length && r.result && !r.result.list) { tx("readwrite").put(legacy.result, "items:fahrzeuge"); tx("readwrite").delete("items"); }
+        switchTo(LISTS[meta.list] ? meta.list : "fahrzeuge", legacy.result && r.result && !r.result.list ? legacy.result : null);
+      };
+    };
   }
+  function switchTo(key, preload) {
+    cur = key; sel.value = key;
+    const done = list => {
+      items = list || [];
+      if (!meta.seeded[key]) { seed(key); meta.seeded[key] = true; }
+      document.getElementById("title").textContent = meta.titles[key] || LISTS[key].title;
+      save(); render();
+    };
+    if (preload) return done(preload);
+    if (!db) return done(null);
+    const q = tx("readonly").get("items:" + key); q.onsuccess = () => done(q.result);
+  }
+  sel.addEventListener("change", () => { save(); switchTo(sel.value); sel.blur(); });
 
   // ---------- Darstellung ----------
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -102,12 +154,15 @@
     d.className = "item"; d.draggable = true; d.dataset.id = it.id;
     if (it.src) d.style.backgroundImage = `url(${it.src})`;
     if (it.emoji) d.classList.add("emoji");
-    d.innerHTML = (it.emoji ? `<div class="em"><img src="${emojiUrl(it.emoji, "svg")}" alt="${esc(it.emoji)}" draggable="false"></div>` : "") + `<div class="nm" spellcheck="false">${esc(it.name)}</div><div class="x" title="Entfernen">✕</div>`;
+    if (it.cat && !it.src && !it.emoji) d.classList.add("txt");
+    d.innerHTML = (it.emoji ? `<div class="em"><img src="${emojiUrl(it.emoji, "svg")}" alt="${esc(it.emoji)}" draggable="false"></div>` : "")
+      + (d.classList.contains("txt") ? `<div class="cat">${esc(it.cat)}</div>` : "")
+      + `<div class="nm" spellcheck="false">${esc(it.name).replace(/-/g, "\u2011")}</div><div class="x" title="Entfernen">✕</div>`;
     d.addEventListener("dragstart", e => { e.dataTransfer.setData("text/plain", it.id); d.classList.add("dragging"); });
     d.addEventListener("dragend", () => d.classList.remove("dragging"));
     const nm = d.querySelector(".nm");
     nm.addEventListener("dblclick", () => { nm.contentEditable = "true"; nm.focus(); document.execCommand && document.execCommand("selectAll", false, null); });
-    nm.addEventListener("blur", () => { nm.contentEditable = "false"; it.name = nm.textContent.trim() || it.name; save(); });
+    nm.addEventListener("blur", () => { nm.contentEditable = "false"; it.name = nm.textContent.replace(/\u2011/g, "-").trim() || it.name; save(); });
     nm.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); nm.blur(); } });
     d.querySelector(".x").addEventListener("click", () => { items = items.filter(x => x.id !== it.id); save(); render(); });
     return d;
@@ -118,6 +173,7 @@
       const zone = it.tier ? document.querySelector(`.drop[data-tier="${it.tier}"]`) : pool;
       const e = el(it); if (it.id === popId) e.classList.add("pop"); (zone || pool).appendChild(e);
     });
+    pool.classList.toggle("compact", pool.children.length > 20);
   }
 
   // ---------- Drag & Drop zwischen den Reihen (Position innerhalb der Reihe bleibt erhalten) ----------
@@ -171,18 +227,12 @@
   });
 
   // ---------- Knöpfe ----------
-  // Fahrzeug-Kategorien als Symbole (kein Bild nötig)
-  const PRESET = [["🏎️","Sportwagen"],["🚗","Muscle Car"],["🚙","SUV"],["🛻","Pickup"],["🏍️","Motorrad"],["🚲","Fahrrad"],["🚚","LKW"],["🚓","Polizeiauto"],
-    ["🚤","Boot"],["🌊","Jetski"],["⛵","Segelboot"],["✈️","Flugzeug"],["🚁","Helikopter"],["🛩️","Kleinflugzeug"],["🚜","Traktor"],["🛵","Roller"]];
-  document.getElementById("preset").onclick = () => {
-    PRESET.forEach(([e, n]) => { if (!items.some(x => x.emoji === e && x.name === n)) items.push({ id: "e" + Date.now() + Math.random().toString(36).slice(2, 6), name: n, emoji: e, tier: null }); });
-    save(); render();
-  };
-  document.getElementById("back").onclick = () => { items.forEach(i => i.tier = null); save(); render(); };
+  // „Alle zurück“: Ranking zurücksetzen und gelöschte Vorlagen-Einträge wiederherstellen
+  document.getElementById("back").onclick = () => { items.forEach(i => i.tier = null); seed(cur); save(); render(); };
   // Leeren erst beim zweiten Klick innerhalb von 3 s (kein Popup – das würde OBS blockieren)
   let armed = 0; const clr = document.getElementById("clear");
   clr.onclick = () => {
-    if (Date.now() - armed < 3000) { items = []; save(); render(); clr.textContent = "Liste leeren"; armed = 0; return; }
+    if (Date.now() - armed < 3000) { items = []; meta.seeded[cur] = false; save(); render(); clr.textContent = "Liste leeren"; armed = 0; return; }
     armed = Date.now(); clr.textContent = "Nochmal klicken!"; setTimeout(() => { if (armed) { clr.textContent = "Liste leeren"; armed = 0; } }, 3000);
   };
   const toggleClean = () => document.body.classList.toggle("clean");
@@ -224,6 +274,12 @@
         if (it.emoji) { g.fillStyle = "#23262a"; g.fillRect(x, yy, w, h); g.textAlign = "center";
           const es = 50 * scale; if (imgs[it.id]) g.drawImage(imgs[it.id], x + (w - es) / 2, yy + h * 0.42 - es / 2, es, es); g.fillStyle = "#f5f6f2"; g.font = `italic 800 ${Math.round(16 * scale)}px 'Barlow Condensed', sans-serif`;
           g.fillText(it.name, x + w / 2, yy + h * 0.85); g.textAlign = "left"; return; }
+        if (!it.src && it.cat) { g.fillStyle = "#23262a"; g.fillRect(x, yy, w, h); g.textAlign = "center";
+          g.fillStyle = "#d4ff1e"; g.font = `800 ${Math.round(11 * scale)}px Inter, sans-serif`; g.fillText(it.cat.toUpperCase(), x + w / 2, yy + h * 0.28);
+          g.fillStyle = "#f5f6f2"; g.font = `italic 800 ${Math.round(20 * scale)}px 'Barlow Condensed', sans-serif`;
+          const words = it.name.split(" "); let l1 = it.name, l2 = "";
+          if (g.measureText(it.name).width > w - 10 && words.length > 1) { const m = Math.ceil(words.length / 2); l1 = words.slice(0, m).join(" "); l2 = words.slice(m).join(" "); }
+          g.fillText(l1, x + w / 2, yy + h * (l2 ? 0.55 : 0.62)); if (l2) g.fillText(l2, x + w / 2, yy + h * 0.78); g.textAlign = "left"; return; }
         const im = imgs[it.id]; if (!im) return;
         const r = Math.max(w / im.width, h / im.height), sw = w / r, sh = h / r;
         g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, x, yy, w, h);
