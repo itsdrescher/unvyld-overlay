@@ -49,3 +49,6 @@ Challenges stehen in `fitness-config.js` → `challenges`. Pro Stream-Deck-Knopf
 
 Aktion „GTA Spielszene“ (OBS → Set Current Scene „GTA“) schaltet nach der letzten erledigten Challenge automatisch zurück.
 Challenge-Szene: Kamera x 40 · y 40 · 1240 × 698, Spiel x 1310 · y 40 · 570 × 321, Fitness XP mit `?x=1315&y=690`.
+
+## Symbole
+Fahrzeug-Symbole der Tierlist: [Twemoji](https://github.com/jdecked/twemoji), © Twitter/X und Mitwirkende, Lizenz CC-BY 4.0.

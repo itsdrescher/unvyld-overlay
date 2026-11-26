@@ -38,6 +38,7 @@
   .item { position: relative; width: 150px; height: 94px; background: #222 center/cover no-repeat; border: 2px solid rgba(255,255,255,.08); cursor: grab; flex: none; }
   .item:active { cursor: grabbing; }
   .item .em { position: absolute; inset: 0 0 18px; display: grid; place-items: center; font-size: 54px; line-height: 1; }
+  .item .em img { width: 58px; height: 58px; pointer-events: none; }
   .item.emoji { background: linear-gradient(160deg, #23262a, #15171a); }
   .item.dragging { opacity: .35; }
   .item .nm { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; font: italic 800 17px var(--display); background: linear-gradient(transparent, rgba(0,0,0,.85));
@@ -101,7 +102,7 @@
     d.className = "item"; d.draggable = true; d.dataset.id = it.id;
     if (it.src) d.style.backgroundImage = `url(${it.src})`;
     if (it.emoji) d.classList.add("emoji");
-    d.innerHTML = (it.emoji ? `<div class="em">${esc(it.emoji)}</div>` : "") + `<div class="nm" spellcheck="false">${esc(it.name)}</div><div class="x" title="Entfernen">✕</div>`;
+    d.innerHTML = (it.emoji ? `<div class="em"><img src="${emojiUrl(it.emoji, "svg")}" alt="${esc(it.emoji)}" draggable="false"></div>` : "") + `<div class="nm" spellcheck="false">${esc(it.name)}</div><div class="x" title="Entfernen">✕</div>`;
     d.addEventListener("dragstart", e => { e.dataTransfer.setData("text/plain", it.id); d.classList.add("dragging"); });
     d.addEventListener("dragend", () => d.classList.remove("dragging"));
     const nm = d.querySelector(".nm");
@@ -193,6 +194,13 @@
   document.getElementById("title").addEventListener("blur", save);
   document.querySelectorAll(".lab").forEach(l => l.addEventListener("blur", save));
 
+  // Emoji als Bild (Twemoji) – sieht auf jedem PC gleich aus, auch wenn Windows das Symbol nicht kennt
+  function emojiUrl(e, kind) {
+    const cps = [...e].map(ch => ch.codePointAt(0)); const hasZwj = cps.includes(0x200d);
+    const code = cps.filter(c => hasZwj || c !== 0xfe0f).map(c => c.toString(16)).join("-");
+    return `emoji/${code}.svg`;  // Twemoji (CC-BY 4.0), liegt im Repo
+  }
+
   // ---------- Als PNG speichern ----------
   document.getElementById("png").onclick = async () => {
     const W = 1080, rowH = 170, pad = 40, top = 170, labW = 120, tW = 150, tH = 94;
@@ -202,7 +210,7 @@
     g.fillStyle = "#d4ff1e"; g.fillRect(pad, 50, W - 2 * pad, 80);
     g.fillStyle = "#0c0d0f"; g.font = "italic 900 54px 'Barlow Condensed', sans-serif"; g.textBaseline = "middle";
     g.fillText(document.getElementById("title").textContent.toUpperCase(), pad + 24, 92);
-    const imgs = {}; await Promise.all(items.filter(it => it.src).map(it => new Promise(r => { const im = new Image(); im.onload = () => { imgs[it.id] = im; r(); }; im.onerror = r; im.src = it.src; })));
+    const imgs = {}; await Promise.all(items.filter(it => it.src || it.emoji).map(it => new Promise(r => { const im = new Image(); im.onload = () => { imgs[it.id] = im; r(); }; im.onerror = r; im.src = it.emoji ? emojiUrl(it.emoji, "png") : it.src; })));
     document.querySelectorAll(".tier").forEach((t, ri) => {
       const y = top + ri * (rowH + 10), [k, bg, fg] = TIERS[ri];
       g.fillStyle = "rgba(255,255,255,.05)"; g.fillRect(pad, y, W - 2 * pad, rowH);
@@ -213,8 +221,8 @@
       const scale = Math.min(1, avail / Math.max(1, list.length * (tW + 6)));
       list.forEach((it, i) => {
         const w = tW * scale, h = tH * scale, x = pad + labW + 10 + i * (w + 6 * scale), yy = y + (rowH - h) / 2;
-        if (it.emoji) { g.fillStyle = "#23262a"; g.fillRect(x, yy, w, h); g.font = `${Math.round(48 * scale)}px sans-serif`; g.textAlign = "center";
-          g.fillText(it.emoji, x + w / 2, yy + h * 0.42); g.fillStyle = "#f5f6f2"; g.font = `italic 800 ${Math.round(16 * scale)}px 'Barlow Condensed', sans-serif`;
+        if (it.emoji) { g.fillStyle = "#23262a"; g.fillRect(x, yy, w, h); g.textAlign = "center";
+          const es = 50 * scale; if (imgs[it.id]) g.drawImage(imgs[it.id], x + (w - es) / 2, yy + h * 0.42 - es / 2, es, es); g.fillStyle = "#f5f6f2"; g.font = `italic 800 ${Math.round(16 * scale)}px 'Barlow Condensed', sans-serif`;
           g.fillText(it.name, x + w / 2, yy + h * 0.85); g.textAlign = "left"; return; }
         const im = imgs[it.id]; if (!im) return;
         const r = Math.max(w / im.width, h / im.height), sw = w / r, sh = h / r;
