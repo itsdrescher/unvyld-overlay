@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>UNVYLD Tierlist</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800;1,900&family=Inter:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  /* Tierlist per Drag & Drop, 1920 × 1080.
+     Bilder hinzufügen: Strg+V (Screenshot einfügen), Dateien ins Fenster ziehen oder Knopf „+ Bilder“.
+     Taste H blendet die Bedienknöpfe aus (sauberes Bild für den Stream). */
+  :root { --volt: #d4ff1e; --ink: #0c0d0f; --white: #f5f6f2; --muted: #9aa0a6; --daytona: #4a4f55;
+    --display: "Barlow Condensed", "Arial Narrow", sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; font-family: Inter, sans-serif; color: var(--white);
+    background: repeating-linear-gradient(115deg, rgba(255,255,255,.018) 0 2px, transparent 2px 22px),
+      radial-gradient(circle at 85% 110%, rgba(212,255,30,.10), transparent 45%), linear-gradient(160deg, #15171a, #0c0d0f 60%); }
+  header { position: absolute; left: 48px; right: 48px; top: 28px; height: 70px; display: flex; align-items: center; gap: 18px; }
+  #title { white-space: nowrap; font: italic 900 44px var(--display); letter-spacing: 2px; outline: none; color: var(--ink); background: var(--volt);
+    padding: 0 30px 0 20px; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+  .brand { white-space: nowrap; font: italic 900 24px var(--display); letter-spacing: 3px; color: var(--muted); }
+  .tools { margin-left: auto; display: flex; gap: 8px; flex-shrink: 0; }
+  .tools button, .tools label { white-space: nowrap; font: 800 13px Inter; color: var(--white); background: #1d1f22; border: 2px solid var(--daytona); padding: 9px 12px; cursor: pointer; }
+  .tools button:hover, .tools label:hover { border-color: var(--volt); }
+  body.clean .tools, body.clean .hint { display: none; }
+  @media (max-width: 1700px) { .brand { display: none; } }
+
+  #board { position: absolute; left: 48px; right: 48px; top: 112px; bottom: 252px; display: flex; flex-direction: column; gap: 8px; }
+  .tier { flex: 1; display: flex; min-height: 0; background: rgba(12,13,15,.7); }
+  .tier .lab { flex: none; width: 150px; display: grid; place-items: center; font: italic 900 72px var(--display); color: var(--ink); outline: none; }
+  .drop { flex: 1; display: flex; flex-wrap: wrap; align-content: center; gap: 8px; padding: 8px 12px; min-width: 0; overflow: hidden; }
+  .drop.over, #pool.over { background: rgba(212,255,30,.10); outline: 2px dashed var(--volt); outline-offset: -4px; }
+
+  #poolWrap { position: absolute; left: 48px; right: 48px; bottom: 24px; height: 218px; background: rgba(12,13,15,.85); border-left: 6px solid var(--volt); display: flex; }
+  #poolWrap .k { flex: none; width: 144px; display: grid; place-items: center; font: italic 900 26px var(--display); letter-spacing: 2px; color: var(--muted); text-align: center; line-height: 1.1; }
+  #pool { flex: 1; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px; padding: 10px; overflow: auto; }
+  .hint { position: absolute; right: 60px; bottom: 36px; font: 700 13px Inter; color: var(--muted); pointer-events: none; }
+
+  .item { position: relative; width: 150px; height: 94px; background: #222 center/cover no-repeat; border: 2px solid rgba(255,255,255,.08); cursor: grab; flex: none; }
+  .item:active { cursor: grabbing; }
+  .item .em { position: absolute; inset: 0 0 18px; display: grid; place-items: center; font-size: 54px; line-height: 1; }
+  .item.emoji { background: linear-gradient(160deg, #23262a, #15171a); }
+  .item.dragging { opacity: .35; }
+  .item .nm { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; font: italic 800 17px var(--display); background: linear-gradient(transparent, rgba(0,0,0,.85));
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }
+  .item .x { position: absolute; right: 2px; top: 2px; width: 22px; height: 22px; display: none; place-items: center; background: rgba(0,0,0,.7); font: 900 14px Inter; cursor: pointer; }
+  .item:hover .x { display: grid; }
+  body.clean .item .x { display: none !important; }
+  .item.pop { animation: pop .5s cubic-bezier(.2,1.5,.4,1); }
+  @keyframes pop { from { transform: scale(1.35); box-shadow: 0 0 0 4px var(--volt); } to { transform: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div id="title" contenteditable="true" spellcheck="false">GTA VI · FAHRZEUGE</div>
+  <div class="brand">UNVYLD TIERLIST</div>
+  <div class="tools">
+    <button id="preset">Fahrzeug-Symbole</button>
+    <label>+ Bilder<input type="file" id="file" accept="image/*" multiple hidden></label>
+    <button id="png">Als Bild speichern</button>
+    <button id="back">Alle zurück</button>
+    <button id="clear">Liste leeren</button>
+    <button id="clean">Knöpfe aus (H)</button>
+  </div>
+</header>
+<div id="board"></div>
+<div id="poolWrap"><div class="k">NOCH<br>OFFEN</div><div id="pool"></div></div>
+<div class="hint">Strg+V = Screenshot einfügen · Dateien hierher ziehen · Doppelklick auf Namen = umbenennen · H = Knöpfe aus</div>
+<script>
+(() => {
+  const TIERS = [["S", "#d4ff1e", "#0c0d0f"], ["A", "#a8d400", "#0c0d0f"], ["B", "#7d838a", "#0c0d0f"], ["C", "#4a4f55", "#f5f6f2"], ["D", "#2a2d31", "#f5f6f2"]];
+  const board = document.getElementById("board"), pool = document.getElementById("pool");
+  board.innerHTML = TIERS.map(([t, bg, fg]) =>
+    `<div class="tier"><div class="lab" contenteditable="true" spellcheck="false" style="background:${bg};color:${fg}">${t}</div><div class="drop" data-tier="${t}"></div></div>`).join("");
+
+  // ---------- Speicher (IndexedDB, Bilder können groß sein) ----------
+  let db, items = [], meta = { title: null, labels: {} };
+  const open = indexedDB.open("unvyld-tierlist", 1);
+  open.onupgradeneeded = () => open.result.createObjectStore("kv");
+  open.onsuccess = () => { db = open.result; load(); };
+  open.onerror = () => render();
+  function tx(mode) { return db.transaction("kv", mode).objectStore("kv"); }
+  function save() {
+    meta.title = document.getElementById("title").textContent;
+    meta.labels = {}; document.querySelectorAll(".tier").forEach(t => meta.labels[t.querySelector(".drop").dataset.tier] = t.querySelector(".lab").textContent);
+    if (db) { tx("readwrite").put(items, "items"); tx("readwrite").put(meta, "meta"); }
+  }
+  function load() {
+    const r1 = tx("readonly").get("items"), r2 = tx("readonly").get("meta");
+    r1.onsuccess = () => { items = r1.result || []; r2.onsuccess = () => {
+      meta = r2.result || meta;
+      if (meta.title) document.getElementById("title").textContent = meta.title;
+      document.querySelectorAll(".tier").forEach(t => { const k = t.querySelector(".drop").dataset.tier; if (meta.labels && meta.labels[k]) t.querySelector(".lab").textContent = meta.labels[k]; });
+      render();
+    }; };
+  }
+
+  // ---------- Darstellung ----------
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function el(it) {
+    const d = document.createElement("div");
+    d.className = "item"; d.draggable = true; d.dataset.id = it.id;
+    if (it.src) d.style.backgroundImage = `url(${it.src})`;
+    if (it.emoji) d.classList.add("emoji");
+    d.innerHTML = (it.emoji ? `<div class="em">${esc(it.emoji)}</div>` : "") + `<div class="nm" spellcheck="false">${esc(it.name)}</div><div class="x" title="Entfernen">✕</div>`;
+    d.addEventListener("dragstart", e => { e.dataTransfer.setData("text/plain", it.id); d.classList.add("dragging"); });
+    d.addEventListener("dragend", () => d.classList.remove("dragging"));
+    const nm = d.querySelector(".nm");
+    nm.addEventListener("dblclick", () => { nm.contentEditable = "true"; nm.focus(); document.execCommand && document.execCommand("selectAll", false, null); });
+    nm.addEventListener("blur", () => { nm.contentEditable = "false"; it.name = nm.textContent.trim() || it.name; save(); });
+    nm.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); nm.blur(); } });
+    d.querySelector(".x").addEventListener("click", () => { items = items.filter(x => x.id !== it.id); save(); render(); });
+    return d;
+  }
+  function render(popId) {
+    document.querySelectorAll(".drop").forEach(z => z.innerHTML = ""); pool.innerHTML = "";
+    items.forEach(it => {
+      const zone = it.tier ? document.querySelector(`.drop[data-tier="${it.tier}"]`) : pool;
+      const e = el(it); if (it.id === popId) e.classList.add("pop"); (zone || pool).appendChild(e);
+    });
+  }
+
+  // ---------- Drag & Drop zwischen den Reihen (Position innerhalb der Reihe bleibt erhalten) ----------
+  function wire(zone, tier) {
+    zone.addEventListener("dragover", e => { e.preventDefault(); zone.classList.add("over"); });
+    zone.addEventListener("dragleave", () => zone.classList.remove("over"));
+    zone.addEventListener("drop", e => {
+      e.preventDefault(); zone.classList.remove("over");
+      if (e.dataTransfer.files && e.dataTransfer.files.length) { addFiles(e.dataTransfer.files, tier); return; }
+      const id = e.dataTransfer.getData("text/plain"); const it = items.find(x => x.id === id); if (!it) return;
+      // vor dem Element einsortieren, über dem losgelassen wurde
+      const target = e.target.closest(".item");
+      items = items.filter(x => x !== it); it.tier = tier;
+      if (target && target.dataset.id !== id) { const i = items.findIndex(x => x.id === target.dataset.id); items.splice(i, 0, it); } else items.push(it);
+      save(); render(id);
+    });
+  }
+  document.querySelectorAll(".drop").forEach(z => wire(z, z.dataset.tier));
+  wire(pool, null);
+  // Dateien irgendwo ins Fenster gezogen → in „Noch offen“
+  document.addEventListener("dragover", e => e.preventDefault());
+  document.addEventListener("drop", e => { if (!e.target.closest(".drop, #pool") && e.dataTransfer.files.length) { e.preventDefault(); addFiles(e.dataTransfer.files, null); } });
+
+  // ---------- Bilder hinzufügen ----------
+  function shrink(file) {
+    return new Promise(res => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const w = 480, h = Math.round(w * img.height / img.width);
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        c.getContext("2d").drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
+        res(c.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = () => res(null); img.src = url;
+    });
+  }
+  async function addFiles(files, tier) {
+    files = [...files];
+    for (const f of files) {
+      if (!f.type.startsWith("image/")) continue;
+      const src = await shrink(f); if (!src) continue;
+      const name = (f.name || "Fahrzeug").replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+      items.push({ id: "i" + Date.now() + Math.random().toString(36).slice(2, 6), name: /^image$/i.test(name) ? "Fahrzeug" : name, src, tier });
+    }
+    save(); render();
+  }
+  document.getElementById("file").addEventListener("change", e => { addFiles(e.target.files, null); e.target.value = ""; });
+  document.addEventListener("paste", e => {
+    const files = [...(e.clipboardData?.items || [])].filter(i => i.type.startsWith("image/")).map(i => i.getAsFile());
+    if (files.length) { e.preventDefault(); addFiles(files, null); }
+  });
+
+  // ---------- Knöpfe ----------
+  // Fahrzeug-Kategorien als Symbole (kein Bild nötig)
+  const PRESET = [["🏎️","Sportwagen"],["🚗","Muscle Car"],["🚙","SUV"],["🛻","Pickup"],["🏍️","Motorrad"],["🚲","Fahrrad"],["🚚","LKW"],["🚓","Polizeiauto"],
+    ["🚤","Boot"],["🌊","Jetski"],["⛵","Segelboot"],["✈️","Flugzeug"],["🚁","Helikopter"],["🛩️","Kleinflugzeug"],["🚜","Traktor"],["🛵","Roller"]];
+  document.getElementById("preset").onclick = () => {
+    PRESET.forEach(([e, n]) => { if (!items.some(x => x.emoji === e && x.name === n)) items.push({ id: "e" + Date.now() + Math.random().toString(36).slice(2, 6), name: n, emoji: e, tier: null }); });
+    save(); render();
+  };
+  document.getElementById("back").onclick = () => { items.forEach(i => i.tier = null); save(); render(); };
+  // Leeren erst beim zweiten Klick innerhalb von 3 s (kein Popup – das würde OBS blockieren)
+  let armed = 0; const clr = document.getElementById("clear");
+  clr.onclick = () => {
+    if (Date.now() - armed < 3000) { items = []; save(); render(); clr.textContent = "Liste leeren"; armed = 0; return; }
+    armed = Date.now(); clr.textContent = "Nochmal klicken!"; setTimeout(() => { if (armed) { clr.textContent = "Liste leeren"; armed = 0; } }, 3000);
+  };
+  const toggleClean = () => document.body.classList.toggle("clean");
+  document.getElementById("clean").onclick = toggleClean;
+  document.addEventListener("keydown", e => {
+    if (e.target.isContentEditable) return;
+    if (e.key === "h" || e.key === "H") toggleClean();
+  });
+  document.getElementById("title").addEventListener("blur", save);
+  document.querySelectorAll(".lab").forEach(l => l.addEventListener("blur", save));
+
+  // ---------- Als PNG speichern ----------
+  document.getElementById("png").onclick = async () => {
+    const W = 1080, rowH = 170, pad = 40, top = 170, labW = 120, tW = 150, tH = 94;
+    const c = document.createElement("canvas"); c.width = W; c.height = top + TIERS.length * (rowH + 10) + 110;
+    const g = c.getContext("2d");
+    g.fillStyle = "#0c0d0f"; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = "#d4ff1e"; g.fillRect(pad, 50, W - 2 * pad, 80);
+    g.fillStyle = "#0c0d0f"; g.font = "italic 900 54px 'Barlow Condensed', sans-serif"; g.textBaseline = "middle";
+    g.fillText(document.getElementById("title").textContent.toUpperCase(), pad + 24, 92);
+    const imgs = {}; await Promise.all(items.filter(it => it.src).map(it => new Promise(r => { const im = new Image(); im.onload = () => { imgs[it.id] = im; r(); }; im.onerror = r; im.src = it.src; })));
+    document.querySelectorAll(".tier").forEach((t, ri) => {
+      const y = top + ri * (rowH + 10), [k, bg, fg] = TIERS[ri];
+      g.fillStyle = "rgba(255,255,255,.05)"; g.fillRect(pad, y, W - 2 * pad, rowH);
+      g.fillStyle = bg; g.fillRect(pad, y, labW, rowH);
+      g.fillStyle = fg; g.font = "italic 900 70px 'Barlow Condensed', sans-serif"; g.textAlign = "center";
+      g.fillText(t.querySelector(".lab").textContent, pad + labW / 2, y + rowH / 2); g.textAlign = "left";
+      const list = items.filter(it => it.tier === k); const avail = W - 2 * pad - labW - 20;
+      const scale = Math.min(1, avail / Math.max(1, list.length * (tW + 6)));
+      list.forEach((it, i) => {
+        const w = tW * scale, h = tH * scale, x = pad + labW + 10 + i * (w + 6 * scale), yy = y + (rowH - h) / 2;
+        if (it.emoji) { g.fillStyle = "#23262a"; g.fillRect(x, yy, w, h); g.font = `${Math.round(48 * scale)}px sans-serif`; g.textAlign = "center";
+          g.fillText(it.emoji, x + w / 2, yy + h * 0.42); g.fillStyle = "#f5f6f2"; g.font = `italic 800 ${Math.round(16 * scale)}px 'Barlow Condensed', sans-serif`;
+          g.fillText(it.name, x + w / 2, yy + h * 0.85); g.textAlign = "left"; return; }
+        const im = imgs[it.id]; if (!im) return;
+        const r = Math.max(w / im.width, h / im.height), sw = w / r, sh = h / r;
+        g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, x, yy, w, h);
+      });
+    });
+    g.fillStyle = "#9aa0a6"; g.font = "800 26px Inter, sans-serif";
+    g.fillText("twitch.tv/itsdrescher_  ·  UNVYLD", pad, c.height - 50);
+    const a = document.createElement("a"); a.download = "tierlist.png"; a.href = c.toDataURL("image/png"); a.click();
+  };
+})();
+</script>
+</body>
+</html>
