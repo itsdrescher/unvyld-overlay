@@ -41,6 +41,8 @@
   .item .em img { width: 58px; height: 58px; pointer-events: none; }
   .item.emoji { background: linear-gradient(160deg, #23262a, #15171a); }
   .item.dragging { opacity: .35; }
+  .item { touch-action: none; user-select: none; -webkit-user-select: none; }
+  .item.ghost { position: fixed; z-index: 99; pointer-events: none; opacity: .92; transform: rotate(-3deg) scale(1.06); box-shadow: 0 12px 30px rgba(0,0,0,.6); outline: 3px solid var(--volt); }
   .item.txt { background: linear-gradient(160deg, #23262a, #15171a); display: flex; flex-direction: column; justify-content: center; padding: 6px 8px; }
   .item.txt .cat { font: 800 10px Inter; letter-spacing: 1.5px; color: var(--volt); text-transform: uppercase; white-space: nowrap; overflow: hidden; }
   .item.txt .nm { position: static; background: none; padding: 0; white-space: normal; font-size: 21px; line-height: 1.02; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -151,15 +153,14 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   function el(it) {
     const d = document.createElement("div");
-    d.className = "item"; d.draggable = true; d.dataset.id = it.id;
+    d.className = "item"; d.dataset.id = it.id;
     if (it.src) d.style.backgroundImage = `url(${it.src})`;
     if (it.emoji) d.classList.add("emoji");
     if (it.cat && !it.src && !it.emoji) d.classList.add("txt");
     d.innerHTML = (it.emoji ? `<div class="em"><img src="${emojiUrl(it.emoji, "svg")}" alt="${esc(it.emoji)}" draggable="false"></div>` : "")
       + (d.classList.contains("txt") ? `<div class="cat">${esc(it.cat)}</div>` : "")
       + `<div class="nm" spellcheck="false">${esc(it.name).replace(/-/g, "\u2011")}</div><div class="x" title="Entfernen">✕</div>`;
-    d.addEventListener("dragstart", e => { e.dataTransfer.setData("text/plain", it.id); d.classList.add("dragging"); });
-    d.addEventListener("dragend", () => d.classList.remove("dragging"));
+    d.addEventListener("pointerdown", e => startDrag(e, it, d));
     const nm = d.querySelector(".nm");
     nm.addEventListener("dblclick", () => { nm.contentEditable = "true"; nm.focus(); document.execCommand && document.execCommand("selectAll", false, null); });
     nm.addEventListener("blur", () => { nm.contentEditable = "false"; it.name = nm.textContent.replace(/\u2011/g, "-").trim() || it.name; save(); });
@@ -176,19 +177,47 @@
     pool.classList.toggle("compact", pool.children.length > 20);
   }
 
-  // ---------- Drag & Drop zwischen den Reihen (Position innerhalb der Reihe bleibt erhalten) ----------
+  // ---------- Ziehen mit der Maus (eigene Steuerung, funktioniert auch im OBS-Fenster „Interagieren“) ----------
+  let drag = null;
+  const zoneAt = (x, y) => { const t = document.elementFromPoint(x, y); return t ? t.closest(".drop, #pool") : null; };
+  function startDrag(e, it, d) {
+    if (e.button !== 0 || e.target.closest(".x") || e.target.isContentEditable) return;
+    e.preventDefault();
+    const r = d.getBoundingClientRect();
+    drag = { it, d, ghost: null, dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, zone: null };
+  }
+  document.addEventListener("pointermove", e => {
+    if (!drag) return;
+    if (!drag.ghost) {
+      if (Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) < 5) return;  // kleiner Klick = kein Ziehen (Doppelklick zum Umbenennen bleibt)
+      const g = drag.d.cloneNode(true); const r = drag.d.getBoundingClientRect();
+      g.classList.add("ghost"); g.style.width = r.width + "px"; g.style.height = r.height + "px"; document.body.appendChild(g);
+      drag.ghost = g; drag.d.classList.add("dragging");
+    }
+    drag.ghost.style.left = (e.clientX - drag.dx) + "px"; drag.ghost.style.top = (e.clientY - drag.dy) + "px";
+    const z = zoneAt(e.clientX, e.clientY);
+    if (z !== drag.zone) { if (drag.zone) drag.zone.classList.remove("over"); if (z) z.classList.add("over"); drag.zone = z; }
+  });
+  function endDrag(e) {
+    if (!drag) return; const { it, ghost, zone } = drag; drag = null;
+    if (!ghost) return;
+    ghost.remove(); if (zone) zone.classList.remove("over");
+    if (!zone) { render(); return; }
+    const t = document.elementFromPoint(e.clientX, e.clientY); const target = t && t.closest(".item:not(.ghost)");
+    items = items.filter(x => x !== it); it.tier = zone.id === "pool" ? null : zone.dataset.tier;
+    if (target && target.dataset.id !== it.id) { const i = items.findIndex(x => x.id === target.dataset.id); items.splice(i, 0, it); } else items.push(it);
+    save(); render(it.id);
+  }
+  document.addEventListener("pointerup", endDrag);
+  document.addEventListener("pointercancel", () => { if (drag && drag.ghost) { drag.ghost.remove(); if (drag.zone) drag.zone.classList.remove("over"); render(); } drag = null; });
+
+  // Bilder-Dateien direkt in eine Reihe ziehen
   function wire(zone, tier) {
     zone.addEventListener("dragover", e => { e.preventDefault(); zone.classList.add("over"); });
     zone.addEventListener("dragleave", () => zone.classList.remove("over"));
     zone.addEventListener("drop", e => {
       e.preventDefault(); zone.classList.remove("over");
-      if (e.dataTransfer.files && e.dataTransfer.files.length) { addFiles(e.dataTransfer.files, tier); return; }
-      const id = e.dataTransfer.getData("text/plain"); const it = items.find(x => x.id === id); if (!it) return;
-      // vor dem Element einsortieren, über dem losgelassen wurde
-      const target = e.target.closest(".item");
-      items = items.filter(x => x !== it); it.tier = tier;
-      if (target && target.dataset.id !== id) { const i = items.findIndex(x => x.id === target.dataset.id); items.splice(i, 0, it); } else items.push(it);
-      save(); render(id);
+      if (e.dataTransfer.files && e.dataTransfer.files.length) addFiles(e.dataTransfer.files, tier);
     });
   }
   document.querySelectorAll(".drop").forEach(z => wire(z, z.dataset.tier));
