@@ -51,6 +51,12 @@ const CONFIG = {
     pushup: { name: "Liegestütze",  one: "Liegestütze", icon: "💪" },
     jack:   { name: "Hampelmänner", one: "Hampelmann",  icon: "🤸" },
     burpee: { name: "Burpees",      one: "Burpee",      icon: "🔥" },
+    // weitere Übungen (z. B. vom WoW-Addon "Stream Quests")
+    situp:  { name: "Sit-ups",         one: "Sit-up",          icon: "🧘" },
+    lunge:  { name: "Ausfallschritte", one: "Ausfallschritt",  icon: "🦵" },
+    plank:  { name: "Sek. Unterarmstütz", one: "Sek. Unterarmstütz", icon: "⏱️" },
+    wallsit: { name: "Sek. Wandsitzen", one: "Sek. Wandsitzen", icon: "🧱" },
+    treadmill: { name: "Min. Laufband", one: "Min. Laufband",  icon: "🏃" },
   },
 
   // Chat-Befehle (nur du und Mods)

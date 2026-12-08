@@ -349,6 +349,7 @@
     if (/^Spende/.test(kind)) return `Danke ${who} für die Spende! ${what}.`;
     if (/Bits/.test(kind)) return `${who} hat Bits geschickt. ${what}!`;
     if (/^Raid/.test(kind)) return `Raid von ${who}! ${what} für die Raider.`;
+    if (kind === "WoW") return pick([`World of Warcraft sagt: ${who}. ${what}!`, `Neue Stream-Quest: ${who}. ${what}.`]);
     if (/^Kanalpunkte/.test(kind)) return pick([`${who} hat Kanalpunkte eingelöst. ${what}!`, `${who} gönnt mir ${what}. Danke für nichts!`]);
     if (/^Test/.test(kind)) return `Test-Quest: ${what}.`;
     if (kind === ((CONFIG.challenges || {}).group || "Challenge")) return pick([`${who}! Das kostet ${what}.`, `${who}. Strafe: ${what}. Ab auf den Boden!`]);
@@ -601,6 +602,10 @@
       const c = (C.list || []).find(x => x.id === d.id);
       if (!c) { console.warn("[Fitness XP] Unbekannte Challenge:", d.id); return; }
       addTask(c.exercise, c.reps, `${C.group || "Challenge"}: ${c.label}`, null, false, true);
+    }
+    else if (d.fitness === "task") {
+      // z. B. vom WoW-Addon "Stream Quests": {"fitness":"task","exercise":"pushup","reps":10,"source":"WoW: Der Boden ruft"}
+      addTask(d.exercise, Number(d.reps) || 0, d.source || "WoW", null, false, false);
     }
     else if (d.fitness === "done") completeFirst();
     else if (d.fitness === "spin") queueSpin("Stream Deck");
