@@ -139,18 +139,60 @@ const CONFIG = {
   // Stream-Deck-Challenges (z. B. GTA VI). Jeder Knopf = eine Streamer.bot-Aktion mit Execute C# Code:
   //   CPH.WebsocketBroadcastJson("{\"fitness\":\"challenge\",\"id\":\"tod\"}"); return true;
   // Zusätzliche Knöpfe: {"fitness":"done"} = Quest abhaken, {"fitness":"spin"} = Glücksrad.
-  challenges: {
-    group: "GTA",                 // Name der Gruppe (steht im Quest-Log, z. B. "GTA: Wasted")
-    title: "GTA VI · STRAFEN",    // Überschrift der Strafen-Tafel
-    doneAction: "GTA Spielszene", // Streamer.bot-Aktion, die nach der letzten erledigten Challenge zurückschaltet (leer = aus)
-    backDelaySec: 3,              // so viele Sekunden nach !done zurückschalten
-    // Strafen-Tafel in der Spielszene: blendet sich nur zeitweise ein (Adresse mit ?always = immer sichtbar)
-    tafel: { everySec: 120, showSec: 10, onChallengeSec: 12 },
-    list: [
-      { id: "tod",       label: "Wasted",           icon: "💀", exercise: "burpee", reps: 10 },
-      { id: "verhaftet", label: "Busted",           icon: "🚔", exercise: "pushup", reps: 15 },
-      { id: "crash",     label: "Auto geschrottet", icon: "💥", exercise: "squat",  reps: 10 },
-      { id: "mission",   label: "Mission verkackt", icon: "❌", exercise: "jack",   reps: 20 },
+  // Bildschirme für Start, Pause und Ende (start.html, pause.html, ende.html)
+  screens: {
+    startMin: 5,                         // Countdown auf dem Startbildschirm (oder Adresse: start.html?min=10)
+    topic: "WoW Forever · Level-Grind mit Strafen",   // Thema des Streams – vor dem Stream anpassen (oder ?thema=...)
+    pauseMin: 5,                         // Rückkehr-Timer auf dem Pausenbildschirm (0 = ohne Timer)
+    pauseTasks: [                        // Mitmach-Aufgaben während der Pause (wechseln alle 20 s)
+      "Mach 10 Kniebeugen mit mir",
+      "Trink ein Glas Wasser",
+      "Steh auf und lass die Schultern kreisen",
+      "20 Sekunden Hampelmänner – los!",
+      "Schreib in den Chat, was du heute trainiert hast",
     ],
+    next: "Nächster Stream: siehe Twitch-Zeitplan",   // auf dem Endbildschirm
+    raid: "",                            // Raid-Ziel auf dem Endbildschirm (oder ende.html?raid=Name)
+  },
+
+  // Stream-Ziel-Balken (ziel.html) – per Chat (nur du und Mods): !ziel +5 · !ziel 30 · !ziel reset · !ziel neu 40 Level 40
+  goal: {
+    title: "100 Wiederholungen heute",
+    target: 100,
+    auto: "reps",                        // "reps" = zählt automatisch alle erledigten Fitness-Wiederholungen · "" = nur per Befehl
+  },
+
+  // Stream-Deck-Strafen je Spiel. Strafen-Tafel und Challenge-Szene wählen das Spiel über die Adresse:
+  //   strafen-tafel.html?spiel=wow   ·   challenge-szene.html?spiel=gta   (ohne ?spiel = defaultGame)
+  // Stream-Deck-Knopf (Streamer.bot, Execute C# Code):
+  //   CPH.WebsocketBroadcastJson("{\"fitness\":\"challenge\",\"spiel\":\"wow\",\"id\":\"tod\"}");
+  defaultGame: "gta",
+  games: {
+    gta: {
+      group: "GTA",                 // steht im Quest-Log, z. B. "GTA: Wasted"
+      title: "GTA VI · STRAFEN",    // Überschrift der Strafen-Tafel
+      doneAction: "GTA Spielszene", // Streamer.bot-Aktion: nach der letzten erledigten Challenge zurückschalten (leer = aus)
+      backDelaySec: 3,
+      tafel: { everySec: 120, showSec: 10, onChallengeSec: 12 },   // Tafel blendet sich zeitweise ein (?always = immer)
+      list: [
+        { id: "tod",       label: "Wasted",           icon: "💀", exercise: "burpee", reps: 10 },
+        { id: "verhaftet", label: "Busted",           icon: "🚔", exercise: "pushup", reps: 15 },
+        { id: "crash",     label: "Auto geschrottet", icon: "💥", exercise: "squat",  reps: 10 },
+        { id: "mission",   label: "Mission verkackt", icon: "❌", exercise: "jack",   reps: 20 },
+      ],
+    },
+    wow: {
+      group: "WoW",
+      title: "WOW · STRAFEN",
+      doneAction: "WoW Spielszene",
+      backDelaySec: 3,
+      tafel: { everySec: 120, showSec: 10, onChallengeSec: 12 },
+      list: [
+        { id: "tod",   label: "Gestorben",      icon: "💀", exercise: "pushup", reps: 10 },
+        { id: "wipe",  label: "Gruppe gewipet", icon: "☠️", exercise: "burpee", reps: 15 },
+        { id: "fall",  label: "Fall-Tod",       icon: "🪂", exercise: "jack",   reps: 20 },
+        { id: "level", label: "Level-Up",       icon: "⬆️", exercise: "squat",  reps: 20 },
+      ],
+    },
   },
 };

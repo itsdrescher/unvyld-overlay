@@ -94,7 +94,7 @@
   const brand = cam.brand !== undefined ? cam.brand : "UNVYLD";
   document.getElementById("word").innerHTML = [...brand].map(l => l === "V" ? `<span>${l}</span>` : `<span class="c" data-l="${esc(l)}">${esc(l)}</span>`).join("");
   document.getElementById("slogan").textContent = cam.slogan !== undefined ? cam.slogan : "NEVER YIELD.";
-  document.getElementById("tafel").src = "strafen-tafel.html?layout=row" + (params.has("demo") ? "&demo" : "");
+  document.getElementById("tafel").src = "strafen-tafel.html?layout=row&spiel=" + encodeURIComponent(Challenges.game) + (params.has("demo") ? "&demo" : "");
 
   const CH = Challenges.config, card = document.getElementById("card");
   Challenges.onChange((st, why) => {

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>UNVYLD Stream-Ziel</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800;1,900&family=Inter:wght@700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@streamerbot/client/dist/streamerbot-client.js"></script>
+<script src="fitness-config.js"></script>
+<script src="unvyld-common.js"></script>
+<style>
+  /* Stream-Ziel-Balken (z. B. 900 × 110). Chat (nur du + Mods): !ziel +5 · !ziel 30 · !ziel reset · !ziel neu 40 Level 40
+     Stream Deck: CPH.WebsocketBroadcastJson("{\"ziel\":\"add\",\"n\":1}");  ("set" mit n, "reset") */
+  :root { --volt: #d4ff1e; --ink: #0c0d0f; --white: #f5f6f2; --muted: #9aa0a6; --daytona: #4a4f55;
+    --display: "Barlow Condensed", "Arial Narrow", sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; font-family: Inter, sans-serif; color: var(--white); }
+  body.preview { background: #2b2f3a; }
+  #box { position: absolute; inset: 0; background: rgba(12,13,15,.88); border-left: 8px solid var(--volt); padding: 14px 22px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+  .top b { font: italic 900 22px var(--display); letter-spacing: 3px; color: var(--ink); background: var(--volt); padding: 0 16px 0 10px; white-space: nowrap;
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+  #title { flex: 1; font: italic 900 30px/1 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #count { font: italic 900 30px var(--display); white-space: nowrap; }
+  #count i { color: var(--muted); font-style: normal; font-size: 22px; }
+  .bar { height: 22px; background: #23262a; position: relative; overflow: hidden; }
+  #fill { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #9fc400, #d4ff1e); transition: width .8s cubic-bezier(.2,.8,.2,1); }
+  #fill::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(0,0,0,.12) 0 8px, transparent 8px 18px); }
+  #box.won { animation: won 1.2s ease 3; }
+  @keyframes won { 50% { box-shadow: 0 0 0 4px var(--volt), 0 0 40px rgba(212,255,30,.7); } }
+  #flash { position: absolute; inset: 0; display: grid; place-items: center; font: italic 900 46px var(--display); letter-spacing: 4px; color: var(--ink); background: var(--volt); opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #flash.on { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="box">
+  <div class="top"><b>STREAM-ZIEL</b><div id="title"></div><div id="count"></div></div>
+  <div class="bar"><div id="fill"></div></div>
+  <div id="flash">ZIEL ERREICHT!</div>
+</div>
+<script>
+(() => {
+  const U = window.UNVYLD, G = Object.assign({ title: "Stream-Ziel", target: 100, auto: "" }, CONFIG.goal || {});
+  if (!window.obsstudio) document.body.classList.add("preview");
+  const KEY = "unvyld-goal-v1";
+  let st = { title: G.title, target: G.target, manual: 0, base: null, won: false };
+  try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+
+  // Automatisch: erledigte Fitness-Wiederholungen seit dem letzten Reset
+  function autoValue() {
+    if (G.auto !== "reps") return 0;
+    const done = Number(U.fitnessState().done) || 0;
+    if (st.base === null || done < st.base) { st.base = done; save(); }
+    return done - st.base;
+  }
+  const value = () => (U.params.has("demo") ? demoV : autoValue() + st.manual);
+
+  function render() {
+    const v = value(), t = Math.max(1, Number(st.target) || 1);
+    document.getElementById("title").textContent = st.title;
+    document.getElementById("count").innerHTML = `${v} <i>/ ${t}</i>`;
+    document.getElementById("fill").style.width = Math.min(100, v / t * 100) + "%";
+    if (v >= t && !st.won) {
+      st.won = true; save();
+      const box = document.getElementById("box"), fl = document.getElementById("flash");
+      box.classList.remove("won"); void box.offsetWidth; box.classList.add("won");
+      fl.classList.add("on"); setTimeout(() => fl.classList.remove("on"), 4000);
+    }
+    if (v < t && st.won) { st.won = false; save(); }
+  }
+
+  function command(text) {
+    const m = text.match(/^!ziel\s*(.*)$/i); if (!m) return;
+    const arg = m[1].trim();
+    let r;
+    if (/^reset$/i.test(arg)) { st.manual = 0; st.base = null; st.won = false; }
+    else if ((r = arg.match(/^neu\s+(\d+)\s*(.*)$/i))) { st.target = Number(r[1]); st.title = r[2] || st.title; st.manual = 0; st.base = null; st.won = false; }
+    else if ((r = arg.match(/^([+-]\d+)$/))) { st.manual += Number(r[1]); }
+    else if ((r = arg.match(/^(\d+)$/))) { st.manual = Number(r[1]) - autoValue(); }
+    else return;
+    save(); render();
+  }
+
+  U.connect({
+    chat: d => { const c = U.chat(d); if (c.isMod && c.text.toLowerCase().startsWith("!ziel")) command(c.text); },
+    custom: d => {
+      if (!d || !d.ziel) return;
+      if (d.ziel === "add") command("!ziel +" + (Number(d.n) || 1));
+      else if (d.ziel === "set") command("!ziel " + (Number(d.n) || 0));
+      else if (d.ziel === "reset") command("!ziel reset");
+    },
+  });
+  // Mehrere Quellen gleichen sich ab (z. B. Ziel in zwei Szenen)
+  window.addEventListener("storage", e => { if (e.key === KEY) { try { st = Object.assign(st, JSON.parse(e.newValue) || {}); } catch (x) {} render(); } else if (e.key === "fitness-xp-v1") render(); });
+
+  let demoV = 0;
+  if (U.params.has("demo")) setInterval(() => { demoV = demoV >= st.target ? 0 : demoV + 7; render(); }, 900);
+  render(); setInterval(render, 2000);
+})();
+</script>
+</body>
+</html>

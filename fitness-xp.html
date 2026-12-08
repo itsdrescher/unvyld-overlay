@@ -304,7 +304,8 @@
     try {
       const res = await client.getActions();
       const list = (res && res.actions) || [];
-      const need = [CONFIG.rules.action, CONFIG.clipAction, CONFIG.speakAction, (CONFIG.challenges || {}).doneAction].filter(Boolean);
+      const gameActions = Object.values(CONFIG.games || {}).map(g => g.doneAction).concat([(CONFIG.challenges || {}).doneAction]);
+      const need = [...new Set([CONFIG.rules.action, CONFIG.clipAction, CONFIG.speakAction, ...gameActions].filter(Boolean))];
       const problems = need.flatMap(n => {
         const a = list.find(x => x.name === n);
         if (!a) return [`„${n}“ fehlt`];
@@ -349,10 +350,10 @@
     if (/^Spende/.test(kind)) return `Danke ${who} für die Spende! ${what}.`;
     if (/Bits/.test(kind)) return `${who} hat Bits geschickt. ${what}!`;
     if (/^Raid/.test(kind)) return `Raid von ${who}! ${what} für die Raider.`;
-    if (kind === "WoW") return pick([`World of Warcraft sagt: ${who}. ${what}!`, `Neue Stream-Quest: ${who}. ${what}.`]);
     if (/^Kanalpunkte/.test(kind)) return pick([`${who} hat Kanalpunkte eingelöst. ${what}!`, `${who} gönnt mir ${what}. Danke für nichts!`]);
     if (/^Test/.test(kind)) return `Test-Quest: ${what}.`;
-    if (kind === ((CONFIG.challenges || {}).group || "Challenge")) return pick([`${who}! Das kostet ${what}.`, `${who}. Strafe: ${what}. Ab auf den Boden!`]);
+    const groups = Object.values(CONFIG.games || {}).map(g => g.group).concat([(CONFIG.challenges || {}).group || "Challenge"]);
+    if (groups.includes(kind)) return pick([`${who}! Das kostet ${what}.`, `${who}. Strafe: ${what}. Ab auf den Boden!`]);
     return pick([`Das Glücksrad hat entschieden: ${what}!`, `Neue Quest: ${what}.`]);
   }
 
@@ -365,7 +366,7 @@
       last.reps += reps; last.t = now; last.source = source;
       save(); render(); return;
     }
-    state.queue.push({ id: state.nextId++, ex: exKey, reps, source, mergeKey, t: now, challenge: !!challenge });
+    state.queue.push({ id: state.nextId++, ex: exKey, reps, source, mergeKey, t: now, challenge: challenge || false });
     save(); render();
     const e = ex(exKey);
     toast("NEUE QUEST!", `${e.icon} ${reps} ${e.name}`, source);
@@ -382,7 +383,8 @@
     playSound("done");
     runAction(CONFIG.clipAction, { text: `${t.reps} ${ex(t.ex).name} (${t.source})` });
     // Letzte Challenge erledigt → zurück zur Spielszene (Streamer.bot-Aktion, optional)
-    const C = CONFIG.challenges || {};
+    const gameKey = t.challenge === true ? (CONFIG.defaultGame || "gta") : t.challenge;   // alte gespeicherte Quests
+    const C = (CONFIG.games && CONFIG.games[gameKey]) || CONFIG.challenges || {};
     if (t.challenge && C.doneAction && !state.queue.some(q => q.challenge)) setTimeout(() => runAction(C.doneAction, {}), (C.backDelaySec ?? 3) * 1000);
     if (CONFIG.speakDone) speak(["Quest erledigt. Stark!", "Geschafft. Never yield!", "Erledigt. Weiter geht's."][Math.floor(Math.random() * 3)]);
   }
@@ -597,11 +599,12 @@
     if (typeof d === "string") { try { d = JSON.parse(d); } catch (e) { return; } }
     d = d && (d.fitness ? d : (d.data && d.data.fitness ? d.data : d));
     if (!d || !d.fitness) return;
-    const C = CONFIG.challenges || {};
     if (d.fitness === "challenge") {
+      const game = String(d.spiel || CONFIG.defaultGame || "gta").toLowerCase();
+      const C = (CONFIG.games && CONFIG.games[game]) || CONFIG.challenges || {};
       const c = (C.list || []).find(x => x.id === d.id);
-      if (!c) { console.warn("[Fitness XP] Unbekannte Challenge:", d.id); return; }
-      addTask(c.exercise, c.reps, `${C.group || "Challenge"}: ${c.label}`, null, false, true);
+      if (!c) { console.warn("[Fitness XP] Unbekannte Challenge:", game, d.id); return; }
+      addTask(c.exercise, c.reps, `${C.group || "Challenge"}: ${c.label}`, null, false, game);
     }
     else if (d.fitness === "task") {
       // z. B. vom WoW-Addon "Stream Quests": {"fitness":"task","exercise":"pushup","reps":10,"source":"WoW: Der Boden ruft"}

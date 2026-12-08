@@ -2,9 +2,11 @@
    Hört auf die Stream-Deck-Knöpfe (Streamer.bot: CPH.WebsocketBroadcastJson) und auf !done / !fitness reset im Chat. */
 (function () {
   const C = (typeof CONFIG !== "undefined") ? CONFIG : {};
-  const CH = Object.assign({ group: "Challenge", title: "STRAFEN", list: [] }, C.challenges || {});
+  // Spiel aus der Adresse (?spiel=wow), sonst defaultGame; alte Config mit "challenges" geht weiter
+  const GAME = (new URLSearchParams(location.search).get("spiel") || C.defaultGame || "gta").toLowerCase();
+  const CH = Object.assign({ group: "Challenge", title: "STRAFEN", list: [] }, (C.games && C.games[GAME]) || C.challenges || {});
   const EX = C.exercises || {};
-  const KEY = "unvyld-challenge-counts-v1";
+  const KEY = GAME === "gta" ? "unvyld-challenge-counts-v1" : "unvyld-challenge-counts-v1-" + GAME;   // je Spiel eigene Zählung
   const listeners = [];
   let st = { counts: {}, reps: 0, current: null, done: false };
   try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
@@ -15,6 +17,7 @@
 
   const api = window.Challenges = {
     config: CH,
+    game: GAME,
     state: () => st,
     exName,
     onChange(fn) { listeners.push(fn); fn(st, "init"); },
@@ -33,6 +36,7 @@
     if (typeof d === "string") { try { d = JSON.parse(d); } catch (e) { return; } }
     d = d && (d.fitness ? d : (d.data && d.data.fitness ? d.data : d));
     if (!d || !d.fitness) return;
+    if (d.fitness === "challenge" && (d.spiel || C.defaultGame || "gta").toLowerCase() !== GAME) return;   // anderes Spiel
     if (d.fitness === "challenge") api.trigger(d.id);
     else if (d.fitness === "done") api.done();
     else if (d.fitness === "reset") api.reset();

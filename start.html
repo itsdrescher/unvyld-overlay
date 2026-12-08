@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>UNVYLD Start</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800;1,900&family=Inter:wght@700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="screen.css">
+<script src="https://cdn.jsdelivr.net/npm/@streamerbot/client/dist/streamerbot-client.js"></script>
+<script src="fitness-config.js"></script>
+<script src="unvyld-common.js"></script>
+<style>
+  .s1 { left: 1500px; } .s2 { left: 1600px; }
+  #main { position: absolute; left: 110px; top: 170px; width: 1250px; }
+  #topic { margin-top: 34px; font: 800 38px Inter; color: #d9dcd6; max-width: 1150px; }
+  #timer { margin-top: 30px; font: italic 900 120px var(--display); color: var(--volt); letter-spacing: 4px; min-height: 120px; }
+  #side { position: absolute; right: 90px; top: 150px; width: 470px; display: flex; flex-direction: column; gap: 22px; }
+  #goal b { font: italic 900 40px/1.05 var(--display); display: block; }
+  #plate { position: absolute; left: 96px; bottom: 70px; }
+</style>
+</head>
+<body>
+<div class="slash s1"></div><div class="slash thin s2"></div>
+<div class="ghost">STARTING</div>
+<div id="main">
+  <div class="kick">LIVE AUF TWITCH · GLEICH GEHT'S LOS</div>
+  <div class="big">Gleich<br><em>geht's los</em></div>
+  <div id="topic"></div>
+  <div id="timer"></div>
+</div>
+<div id="side">
+  <div class="panel" id="goal"><h3>ZIEL HEUTE</h3><b id="goalText"></b></div>
+  <div class="panel"><h3>CHAT</h3><div class="chat" id="chat"><div class="empty">Schreib schon mal Hallo – ich seh dich gleich!</div></div></div>
+  <div class="panel"><h3>FOLGEN</h3><div class="soc" id="soc"></div></div>
+</div>
+<div class="plate" id="plate"></div>
+<script>
+(() => {
+  const U = window.UNVYLD, S = CONFIG.screens || {};
+  const cam = CONFIG.cam || {};
+  const brand = cam.brand !== undefined ? cam.brand : "UNVYLD";
+  document.getElementById("plate").innerHTML = `<div class="name">${U.esc(String(cam.name || "itsdrescher_").toUpperCase())}</div>`
+    + `<div class="mark"><span class="word">${U.esc(brand)}</span><span class="slogan">${U.esc(cam.slogan !== undefined ? cam.slogan : "NEVER YIELD.")}</span></div>`;
+  document.getElementById("soc").innerHTML = U.socials().map(s => `<div>${U.esc(s.handle)}<span>${U.esc(s.label)}</span></div>`).join("");
+
+  document.getElementById("topic").textContent = U.params.get("thema") || S.topic || "";
+  document.getElementById("goalText").textContent = (CONFIG.goal && CONFIG.goal.title) || "Gemeinsam schwitzen";
+  U.countdown(document.getElementById("timer"), Number(U.params.get("min")) || S.startMin || 5, "GLEICH!");
+  const box = document.getElementById("chat"); const add = U.chatBox(box, 5);
+  let first = true;
+  const onChat = d => { if (first) { box.innerHTML = ""; first = false; } add(d); };
+  U.connect({ chat: onChat });
+  if (U.params.has("demo")) [["Lisa", "Hallo Drescher!"], ["Tom", "Bin da, heute wieder Liegestütze?"], ["Mia", "Lets gooo"]]
+    .forEach(([n, t], i) => setTimeout(() => onChat({ message: { displayName: n, message: t } }), 600 * (i + 1)));
+})();
+</script>
+</body>
+</html>

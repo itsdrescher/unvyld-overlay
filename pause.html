@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>UNVYLD Pause</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800;1,900&family=Inter:wght@700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="screen.css">
+<script src="https://cdn.jsdelivr.net/npm/@streamerbot/client/dist/streamerbot-client.js"></script>
+<script src="fitness-config.js"></script>
+<script src="unvyld-common.js"></script>
+<style>
+  .s1 { left: 1500px; } .s2 { left: 1600px; }
+  #main { position: absolute; left: 110px; top: 170px; width: 1250px; }
+  #task { margin-top: 44px; }
+  #task .panel { display: inline-block; min-width: 900px; }
+  #taskText { font: italic 900 64px/1.05 var(--display); min-height: 68px; transition: opacity .5s; }
+  #timer { margin-top: 26px; font: italic 900 90px var(--display); color: var(--volt); letter-spacing: 3px; min-height: 90px; }
+  #side { position: absolute; right: 90px; top: 150px; width: 470px; display: flex; flex-direction: column; gap: 22px; }
+  #plate { position: absolute; left: 96px; bottom: 70px; }
+</style>
+</head>
+<body>
+<div class="slash s1"></div><div class="slash thin s2"></div>
+<div class="ghost">PAUSE</div>
+<div id="main">
+  <div class="kick">KURZE PAUSE</div>
+  <div class="big">Bin gleich<br><em>zurück</em></div>
+  <div id="task"><div class="panel"><h3>MACH MIT</h3><div id="taskText"></div></div></div>
+  <div id="timer"></div>
+</div>
+<div id="side">
+  <div class="panel"><h3>CHAT</h3><div class="chat" id="chat"><div class="empty">Ich lese alles nach, wenn ich zurück bin.</div></div></div>
+  <div class="panel"><h3>FOLGEN</h3><div class="soc" id="soc"></div></div>
+</div>
+<div class="plate" id="plate"></div>
+<script>
+(() => {
+  const U = window.UNVYLD, S = CONFIG.screens || {};
+  const cam = CONFIG.cam || {};
+  const brand = cam.brand !== undefined ? cam.brand : "UNVYLD";
+  document.getElementById("plate").innerHTML = `<div class="name">${U.esc(String(cam.name || "itsdrescher_").toUpperCase())}</div>`
+    + `<div class="mark"><span class="word">${U.esc(brand)}</span><span class="slogan">${U.esc(cam.slogan !== undefined ? cam.slogan : "NEVER YIELD.")}</span></div>`;
+  document.getElementById("soc").innerHTML = U.socials().map(s => `<div>${U.esc(s.handle)}<span>${U.esc(s.label)}</span></div>`).join("");
+
+  const tasks = (S.pauseTasks && S.pauseTasks.length) ? S.pauseTasks : ["Trink ein Glas Wasser"];
+  const el = document.getElementById("taskText");
+  let i = Math.floor(Math.random() * tasks.length);
+  const show = () => { el.style.opacity = 0; setTimeout(() => { el.textContent = tasks[i++ % tasks.length]; el.style.opacity = 1; }, 500); };
+  show(); setInterval(show, 20000);
+  const min = U.params.has("min") ? Number(U.params.get("min")) : S.pauseMin;
+  U.countdown(document.getElementById("timer"), min, "GLEICH WIEDER DA");
+  const box = document.getElementById("chat"); const add = U.chatBox(box, 6);
+  let first = true;
+  const onChat = d => { if (first) { box.innerHTML = ""; first = false; } add(d); };
+  U.connect({ chat: onChat });
+  if (U.params.has("demo")) setTimeout(() => onChat({ message: { displayName: "Tom", message: "Kniebeugen erledigt 💪" } }), 800);
+})();
+</script>
+</body>
+</html>

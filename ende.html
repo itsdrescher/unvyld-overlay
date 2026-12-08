@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>UNVYLD Ende</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800;1,900&family=Inter:wght@700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="screen.css">
+<script src="https://cdn.jsdelivr.net/npm/@streamerbot/client/dist/streamerbot-client.js"></script>
+<script src="fitness-config.js"></script>
+<script src="unvyld-common.js"></script>
+<style>
+  .s1 { left: 1500px; } .s2 { left: 1600px; }
+  #main { position: absolute; left: 110px; top: 150px; width: 1250px; }
+  #stats { display: flex; gap: 18px; margin-top: 46px; flex-wrap: wrap; }
+  .stat { background: rgba(12,13,15,.78); border-top: 6px solid var(--volt); padding: 18px 26px; min-width: 250px; }
+  .stat b { display: block; font: italic 900 92px/1 var(--display); color: var(--volt); }
+  .stat span { font: 800 20px Inter; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; }
+  #next { margin-top: 36px; font: 800 34px Inter; color: #d9dcd6; }
+  #side { position: absolute; right: 90px; top: 150px; width: 470px; display: flex; flex-direction: column; gap: 22px; }
+  #raid b { font: italic 900 52px/1 var(--display); display: block; }
+  #raid small { display: block; margin-top: 8px; font-weight: 800; font-size: 18px; color: var(--muted); }
+  #plate { position: absolute; left: 96px; bottom: 70px; }
+</style>
+</head>
+<body>
+<div class="slash s1"></div><div class="slash thin s2"></div>
+<div class="ghost">GG</div>
+<div id="main">
+  <div class="kick">STREAM VORBEI</div>
+  <div class="big">Danke fürs<br><em>Dabeisein</em></div>
+  <div id="stats"></div>
+  <div id="next"></div>
+</div>
+<div id="side">
+  <div class="panel" id="raid" style="display:none"><h3>RAID</h3><b id="raidName"></b><small>Kommt mit und sagt Hallo!</small></div>
+  <div class="panel"><h3>FOLGEN</h3><div class="soc" id="soc"></div></div>
+</div>
+<div class="plate" id="plate"></div>
+<script>
+(() => {
+  const U = window.UNVYLD, S = CONFIG.screens || {};
+  const cam = CONFIG.cam || {};
+  const brand = cam.brand !== undefined ? cam.brand : "UNVYLD";
+  document.getElementById("plate").innerHTML = `<div class="name">${U.esc(String(cam.name || "itsdrescher_").toUpperCase())}</div>`
+    + `<div class="mark"><span class="word">${U.esc(brand)}</span><span class="slogan">${U.esc(cam.slogan !== undefined ? cam.slogan : "NEVER YIELD.")}</span></div>`;
+  document.getElementById("soc").innerHTML = U.socials().map(s => `<div>${U.esc(s.handle)}<span>${U.esc(s.label)}</span></div>`).join("");
+
+  document.getElementById("next").textContent = S.next || "";
+  const raid = U.params.get("raid") || S.raid || "";
+  if (raid) { document.getElementById("raid").style.display = ""; document.getElementById("raidName").textContent = raid; }
+  // Bilanz aus dem Fitness-Overlay (gleicher Speicher in OBS)
+  function render() {
+    const f = U.params.has("demo") ? { done: 185, spins: 4, level: 3 } : U.fitnessState();
+    const items = [
+      { v: f.done || 0, l: "Wiederholungen" },
+      { v: f.spins || 0, l: "Glücksrad-Drehungen" },
+    ];
+    const ch = U.params.has("demo") ? [{ title: "WoW", n: 6 }] : U.challengeTotals();
+    ch.forEach(c => items.push({ v: c.n, l: `${c.title}-Strafen` }));
+    document.getElementById("stats").innerHTML = items.map(i => `<div class="stat"><b>${Number(i.v) || 0}</b><span>${U.esc(i.l)}</span></div>`).join("");
+  }
+  render(); setInterval(render, 5000);
+})();
+</script>
+</body>
+</html>
