@@ -43,7 +43,7 @@
   }
   function onChat(d) {
     const m = d.message && typeof d.message === "object" ? d.message : {};
-    const text = String((typeof d.message === "string" ? d.message : m.message) ?? "").trim().toLowerCase();
+    const text = String((typeof d.message === "string" ? d.message : m.message) ?? d.text ?? "").trim().toLowerCase();
     if (!text.startsWith("!")) return;
     const role = Number(m.role ?? d.user?.role ?? 0);
     const badges = (m.badges || d.user?.badges || []).map(b => String(b.name || b.setId || b).toLowerCase());

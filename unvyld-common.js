@@ -11,8 +11,9 @@
   U.chat = function (d) {
     d = d || {};
     const m = d.message && typeof d.message === "object" ? d.message : {};
-    const text = String((typeof d.message === "string" ? d.message : m.message) ?? "").trim();
-    const name = m.displayName || m.username || d.user?.name || d.user?.login || "";
+    // je nach Streamer.bot-Version steht der Text an anderer Stelle
+    const text = String((typeof d.message === "string" ? d.message : m.message) ?? d.text ?? "").trim();
+    const name = m.displayName || m.username || d.user?.name || d.user?.login || d.displayName || "";
     const role = Number(m.role ?? d.user?.role ?? 0);
     const badges = (m.badges || d.user?.badges || []).map(b => String(b.name || b.setId || b).toLowerCase());
     const owner = String((C.cam && C.cam.name) || "").toLowerCase();
