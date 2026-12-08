@@ -157,9 +157,9 @@ const CONFIG = {
 
   // Stream-Ziel-Balken (ziel.html) – per Chat (nur du und Mods): !ziel +5 · !ziel 30 · !ziel reset · !ziel neu 40 Level 40
   goal: {
-    title: "100 Wiederholungen heute",
+    title: "100 Push-ups heute",
     target: 100,
-    auto: "reps",                        // "reps" = zählt automatisch alle erledigten Fitness-Wiederholungen · "" = nur per Befehl
+    auto: "",                            // "reps" = zählt automatisch alle erledigten Fitness-Wiederholungen · "" = nur per Befehl
   },
 
   // Stream-Deck-Strafen je Spiel. Strafen-Tafel und Challenge-Szene wählen das Spiel über die Adresse:
