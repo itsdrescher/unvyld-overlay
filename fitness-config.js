@@ -186,6 +186,8 @@ const CONFIG = {
       title: "WOW · STRAFEN",
       doneAction: "WoW Spielszene",
       backDelaySec: 3,
+      // Challenge-Szene: unten "tafel" | "socials" | "leer", rechts "karte" | "chat" | "leer" (Adresse ?unten= / ?rechts= geht vor)
+      szene: { unten: "socials", rechts: "chat" },
       tafel: { everySec: 120, showSec: 10, onChallengeSec: 12 },
       list: [
         { id: "tod",   label: "Gestorben",      icon: "💀", exercise: "pushup", reps: 10 },

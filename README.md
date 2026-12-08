@@ -57,6 +57,9 @@ Ohne `spiel` gilt `defaultGame` (GTA) – alte GTA-Knöpfe funktionieren unverä
 Nach der letzten erledigten Challenge läuft automatisch die Aktion `doneAction` des Spiels („WoW Spielszene“ bzw. „GTA Spielszene“).
 Challenge-Szene: Kamera x 40 · y 40 · 1240 × 698, Spiel x 1310 · y 40 · 570 × 321, Fitness XP mit `?x=1315&y=690`.
 
+Aufbau der Challenge-Szene je Spiel über `games.<spiel>.szene` oder die Adresse: `?unten=tafel|socials|leer`, `?rechts=karte|chat|leer`.
+WoW steht ab Werk auf Socials unten und Chat rechts (Strafen kommen dort zufällig aus Stream Quests).
+
 WoW-IDs: `tod`, `wipe`, `fall`, `level` · GTA-IDs: `tod`, `verhaftet`, `crash`, `mission`.
 
 ## Start, Pause, Ende

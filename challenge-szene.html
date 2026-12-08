@@ -7,6 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@streamerbot/client/dist/streamerbot-client.js"></script>
 <script src="fitness-config.js"></script>
 <script src="challenge.js"></script>
+<script src="unvyld-common.js"></script>
 <style>
   /* Challenge-Szene 1920 × 1080: Cam groß links, Spiel klein rechts oben, aktuelle Challenge darunter.
      Beide Felder sind durchsichtig – Kamera und Spielaufnahme in OBS UNTER diese Quelle legen:
@@ -64,6 +65,23 @@
 
   /* Strafen-Tafel als Zeile unten */
   #tafel { position: absolute; left: 40px; top: 840px; width: 1240px; height: 190px; border: 0; background: transparent; }
+  /* Unten: Socials statt Tafel */
+  #socrow { position: absolute; left: 40px; top: 840px; width: 1240px; height: 190px; display: none; flex-direction: column; justify-content: center; gap: 14px; }
+  #socrow .kick { font: italic 900 26px var(--display); letter-spacing: 4px; color: var(--volt); }
+  #socrow .items { display: flex; flex-wrap: wrap; gap: 12px 14px; }
+  #socrow .it { background: rgba(12,13,15,.9); border-left: 6px solid var(--volt); padding: 10px 20px 10px 16px; display: flex; flex-direction: column; }
+  #socrow .it b { font: italic 900 34px var(--display); letter-spacing: 1px; line-height: 1; }
+  #socrow .it span { font-weight: 800; font-size: 13px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; margin-top: 4px; }
+  /* Rechts: Chat statt Challenge-Karte */
+  #chatbox { position: absolute; left: 1310px; top: 400px; width: 570px; height: 260px; background: rgba(12,13,15,.9); border-left: 8px solid var(--volt);
+    padding: 14px 20px; display: none; flex-direction: column; }
+  #chatbox .k b { font: italic 900 28px var(--display); letter-spacing: 3px; color: var(--ink); background: var(--volt); padding: 0 18px 0 12px;
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+  #chatbox .msgs { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; overflow: hidden; margin-top: 10px; font-size: 19px; line-height: 1.3; }
+  #chatbox .msg { overflow-wrap: anywhere; animation: pop .4s ease; }
+  #chatbox .empty { color: var(--muted); font-size: 17px; }
+  body.unten-socials #socrow, body.rechts-chat #chatbox { display: flex; }
+  body.unten-socials #tafel, body.unten-leer #tafel, body.rechts-chat #card, body.rechts-leer #card { display: none; }
   body.preview .slot { position: absolute; border: 2px dashed #555; display: grid; place-items: center; color: #666; font: 700 15px Inter; }
   .slot { display: none; }
   body.preview .slot { display: grid; }
@@ -80,7 +98,9 @@
   <div class="st" id="st">Stream Deck drücken, wenn's passiert</div>
 </div>
 <div class="plate"><div class="name" id="name"></div><div class="mark"><span class="word" id="word"></span><span class="slogan" id="slogan"></span></div></div>
+<div id="chatbox"><div class="k"><b>CHAT</b></div><div class="msgs" id="msgs"><div class="empty">Schreib was in den Chat …</div></div></div>
 <iframe id="tafel" allowtransparency="true"></iframe>
+<div id="socrow"><div class="kick">FOLGEN &amp; DABEI SEIN</div><div class="items" id="socitems"></div></div>
 <div class="slot" style="left:1310px;top:690px;width:570px;height:80px">Fitness XP: fitness-xp.html?x=1315&amp;y=690</div>
 <div class="slot" style="left:1310px;top:900px;width:570px;height:120px">Socials-Karte (570 × 120)</div>
 <script>
@@ -94,7 +114,24 @@
   const brand = cam.brand !== undefined ? cam.brand : "UNVYLD";
   document.getElementById("word").innerHTML = [...brand].map(l => l === "V" ? `<span>${l}</span>` : `<span class="c" data-l="${esc(l)}">${esc(l)}</span>`).join("");
   document.getElementById("slogan").textContent = cam.slogan !== undefined ? cam.slogan : "NEVER YIELD.";
-  document.getElementById("tafel").src = "strafen-tafel.html?layout=row&spiel=" + encodeURIComponent(Challenges.game) + (params.has("demo") ? "&demo" : "");
+  // Aufbau je Spiel aus fitness-config.js → games.<spiel>.szene, Adresse geht vor (?unten=tafel|socials|leer, ?rechts=karte|chat|leer)
+  const sz = (C.games && C.games[Challenges.game] && C.games[Challenges.game].szene) || {};
+  const unten = params.get("unten") || sz.unten || "tafel";
+  const rechts = params.get("rechts") || sz.rechts || "karte";
+  document.body.classList.add("unten-" + unten, "rechts-" + rechts);
+  if (unten === "tafel")
+    document.getElementById("tafel").src = "strafen-tafel.html?layout=row&spiel=" + encodeURIComponent(Challenges.game) + (params.has("demo") ? "&demo" : "");
+  if (unten === "socials")
+    document.getElementById("socitems").innerHTML = UNVYLD.socials().filter(x => x.icon !== "app").map(x =>
+      `<div class="it"><b>${esc(x.handle)}</b><span>${esc(x.label)}</span></div>`).join("");
+  if (rechts === "chat") {
+    const box = document.getElementById("msgs");
+    const add = UNVYLD.chatBox(box, 7);
+    const onChat = d => { const e = box.querySelector(".empty"); if (e) e.remove(); add(d); };
+    UNVYLD.connect({ chat: onChat });
+    if (params.has("demo")) [["Kalle", "Los, schneller! 💪"], ["Mira", "Gleich kommt der Boss"], ["Tom", "GG"]].forEach(([n, t]) =>
+      onChat({ message: { displayName: n, message: t } }));
+  }
 
   const CH = Challenges.config, card = document.getElementById("card");
   Challenges.onChange((st, why) => {
