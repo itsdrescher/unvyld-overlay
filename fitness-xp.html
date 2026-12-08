@@ -304,8 +304,7 @@
     try {
       const res = await client.getActions();
       const list = (res && res.actions) || [];
-      const gameActions = Object.values(CONFIG.games || {}).map(g => g.doneAction).concat([(CONFIG.challenges || {}).doneAction]);
-      const need = [...new Set([CONFIG.rules.action, CONFIG.clipAction, CONFIG.speakAction, ...gameActions].filter(Boolean))];
+      const need = [CONFIG.rules.action, CONFIG.clipAction, CONFIG.speakAction].filter(Boolean);
       const problems = need.flatMap(n => {
         const a = list.find(x => x.name === n);
         if (!a) return [`„${n}“ fehlt`];
