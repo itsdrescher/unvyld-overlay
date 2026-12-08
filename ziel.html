@@ -29,6 +29,9 @@
   @keyframes won { 50% { box-shadow: 0 0 0 4px var(--volt), 0 0 40px rgba(212,255,30,.7); } }
   #flash { position: absolute; inset: 0; display: grid; place-items: center; font: italic 900 46px var(--display); letter-spacing: 4px; color: var(--ink); background: var(--volt); opacity: 0; transition: opacity .4s; pointer-events: none; }
   #flash.on { opacity: 1; }
+  /* ?auto: blendet sich nur zeitweise ein (alle 2 Min. für 10 s und bei jedem Fortschritt) */
+  body.auto #box { opacity: 0; transform: translateY(12px); transition: opacity .8s, transform .8s; }
+  body.auto.show #box { opacity: 1; transform: none; }
 </style>
 </head>
 <body>
@@ -41,6 +44,17 @@
 (() => {
   const U = window.UNVYLD, G = Object.assign({ title: "Stream-Ziel", target: 100, auto: "" }, CONFIG.goal || {});
   if (!window.obsstudio) document.body.classList.add("preview");
+  const auto = U.params.has("auto");
+  if (auto) document.body.classList.add("auto");
+  let hideT = null;
+  function pop(sec) {
+    if (!auto) return;
+    document.body.classList.add("show");
+    clearTimeout(hideT);
+    hideT = setTimeout(() => document.body.classList.remove("show"), sec * 1000);
+  }
+  if (auto) { setTimeout(() => pop(10), 2000); setInterval(() => pop(10), 120000); }
+  let lastV = null;
   const KEY = "unvyld-goal-v1";
   let st = { title: G.title, target: G.target, manual: 0, base: null, won: false };
   try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
@@ -57,6 +71,8 @@
 
   function render() {
     const v = value(), t = Math.max(1, Number(st.target) || 1);
+    if (lastV !== null && v !== lastV) pop(8);       // Fortschritt → kurz zeigen
+    lastV = v;
     document.getElementById("title").textContent = st.title;
     document.getElementById("count").innerHTML = `${v} <i>/ ${t}</i>`;
     document.getElementById("fill").style.width = Math.min(100, v / t * 100) + "%";
@@ -65,6 +81,7 @@
       const box = document.getElementById("box"), fl = document.getElementById("flash");
       box.classList.remove("won"); void box.offsetWidth; box.classList.add("won");
       fl.classList.add("on"); setTimeout(() => fl.classList.remove("on"), 4000);
+      pop(12);
     }
     if (v < t && st.won) { st.won = false; save(); }
   }
