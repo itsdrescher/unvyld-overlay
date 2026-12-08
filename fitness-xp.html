@@ -174,6 +174,9 @@
   let state = { msgs: 0, level: 1, done: 0, queue: [], nextId: 1, spins: 0 };
   function load() {
     try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.queue)) state = { ...state, ...s }; } catch (e) {}
+    // Spiel-Strafen aus einem früheren Stream (älter als 8 Std.) verwerfen
+    const old = Date.now() - 8 * 3600000;
+    state.queue = state.queue.filter(q => !q.challenge || (q.t || 0) > old);
   }
   function save() {
     if (demo) return;
@@ -384,7 +387,8 @@
     // Letzte Challenge erledigt → zurück zur Spielszene (Streamer.bot-Aktion, optional)
     const gameKey = t.challenge === true ? (CONFIG.defaultGame || "gta") : t.challenge;   // alte gespeicherte Quests
     const C = (CONFIG.games && CONFIG.games[gameKey]) || CONFIG.challenges || {};
-    if (t.challenge && C.doneAction && !state.queue.some(q => q.challenge)) setTimeout(() => runAction(C.doneAction, {}), (C.backDelaySec ?? 3) * 1000);
+    const fresh = Date.now() - (t.t || 0) < 60 * 60000;   // nur Strafen der letzten Stunde schalten zurück
+    if (t.challenge && fresh && C.doneAction && !state.queue.some(q => q.challenge)) setTimeout(() => runAction(C.doneAction, {}), (C.backDelaySec ?? 3) * 1000);
     if (CONFIG.speakDone) speak(["Quest erledigt. Stark!", "Geschafft. Never yield!", "Erledigt. Weiter geht's."][Math.floor(Math.random() * 3)]);
   }
 
