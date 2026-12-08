@@ -73,6 +73,7 @@ Der Endbildschirm zeigt die Bilanz des Abends aus dem Fitness-Overlay (Wiederhol
 `fitness-config.js` → `goal` (Titel, Zielwert, `auto: "reps"` = zählt erledigte Fitness-Wiederholungen automatisch).
 Chat (nur du und Mods): `!ziel +5` · `!ziel 30` · `!ziel reset` · `!ziel neu 40 Level 40` (neues Ziel mit Titel).
 Stream Deck: `CPH.WebsocketBroadcastJson("{\"ziel\":\"add\",\"n\":1}");` (auch `"set"` mit `n` und `"reset"`).
+Anzeige: ohne Zusatz immer groß · `?auto` nur zeitweise · `?mini` immer als kleine Leiste, klappt zeitweise und bei Fortschritt groß auf. Takt: `&alle=5` (Minuten) `&sek=15` (Sekunden).
 
 ## Symbole
 Fahrzeug-Symbole der Tierlist: [Twemoji](https://github.com/jdecked/twemoji), © Twitter/X und Mitwirkende, Lizenz CC-BY 4.0.
