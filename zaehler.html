@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat-Wortzähler</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800;1,900&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Chat-Wortzähler für jeden Twitch-Kanal – liest den Chat ohne Login mit.
+     zaehler.html?kanal=NAME&wort=forever            (mehrere Wörter: &wort=forever,gg)
+     &sperre=30   jeder Zuschauer zählt höchstens alle 30 s
+     &einmal      pro Nachricht höchstens 1 (statt jedes Vorkommen)
+     &obs         durchsichtig und kompakt für OBS (Browserquelle z. B. 500 × 140)
+     Zurücksetzen: Knopf auf der Seite oder im Chat (Mods/Streamer): !zaehler reset */
+  :root { --volt: #d4ff1e; --ink: #0c0d0f; --white: #f5f6f2; --muted: #9aa0a6; --line: #2a2d31;
+    --display: "Barlow Condensed", "Arial Narrow", sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { min-height: 100vh; background: #111316; color: var(--white); font-family: Inter, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 32px 16px; gap: 22px; }
+  h1 { font: italic 900 30px var(--display); letter-spacing: 3px; }
+  h1 span { color: var(--volt); }
+  .status { font-size: 13px; color: var(--muted); }
+  .status b { color: var(--volt); }
+  .status.err b { color: #ff6a5a; }
+  #counters { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
+  .ctr { background: var(--ink); border-left: 8px solid var(--volt); padding: 14px 26px 16px 20px; min-width: 260px; }
+  .ctr .w { font: italic 900 22px var(--display); letter-spacing: 3px; color: var(--muted); text-transform: uppercase; }
+  .ctr .n { font: italic 900 96px/1 var(--display); color: var(--volt); }
+  .ctr.bump .n { animation: bump .5s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes bump { 40% { transform: scale(1.12); } }
+  .panel { width: min(640px, 100%); background: #181a1e; border: 1px solid var(--line); padding: 16px 18px; }
+  .panel h2 { font-size: 13px; letter-spacing: 2px; color: var(--muted); margin-bottom: 10px; text-transform: uppercase; }
+  #log { display: flex; flex-direction: column; gap: 6px; font-size: 14px; max-height: 260px; overflow: auto; }
+  #log .row { overflow-wrap: anywhere; }
+  #log .row b { color: var(--volt); }
+  #log mark { background: var(--volt); color: var(--ink); padding: 0 3px; }
+  #log .empty { color: var(--muted); }
+  #top { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; }
+  #top span { color: var(--muted); }
+  .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  button, .setup input { font: 700 14px Inter; padding: 9px 14px; border: 1px solid var(--line); background: #22252a; color: var(--white); cursor: pointer; }
+  button:hover { border-color: var(--volt); }
+  .setup { display: none; flex-direction: column; gap: 10px; }
+  .setup label { font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+  .setup input { cursor: text; }
+  body.nochan .setup { display: flex; }
+  body.nochan #main { display: none; }
+  #main { display: contents; }
+  /* OBS */
+  body.obs { background: transparent; padding: 0; justify-content: flex-start; align-items: flex-start; }
+  body.obs h1, body.obs .status, body.obs .panel, body.obs .btns { display: none; }
+  body.obs #counters { justify-content: flex-start; }
+  body.obs .ctr { background: rgba(12,13,15,.88); }
+</style>
+</head>
+<body>
+<div class="setup panel">
+  <h2>Chat-Wortzähler einrichten</h2>
+  <label>Twitch-Kanal (Name aus der Adresse twitch.tv/…)<input id="fKanal" placeholder="z. B. streamername"></label>
+  <label>Wort oder Wörter (mit Komma trennen)<input id="fWort" value="forever"></label>
+  <label>Sperre pro Zuschauer in Sekunden (0 = aus)<input id="fSperre" value="0" type="number" min="0"></label>
+  <button id="fGo">Zählen starten</button>
+</div>
+
+<div id="main">
+  <h1>CHAT-<span>ZÄHLER</span></h1>
+  <div class="status" id="status">Verbinde …</div>
+  <div id="counters"></div>
+  <div class="btns">
+    <button id="reset">Alle Zähler auf 0</button>
+    <button id="minus">− 1</button>
+    <button id="copy">Stand in Zwischenablage</button>
+  </div>
+  <div class="panel"><h2>Wer am meisten schreibt</h2><div id="top"><span>Noch niemand</span></div></div>
+  <div class="panel"><h2>Letzte Treffer</h2><div id="log"><div class="empty">Warte auf Chat …</div></div></div>
+</div>
+
+<script>
+(() => {
+  const P = new URLSearchParams(location.search);
+  const kanal = (P.get("kanal") || P.get("channel") || "").trim().toLowerCase().replace(/^#/, "").replace(/.*twitch\.tv\//, "");
+  if (!kanal) {
+    document.body.classList.add("nochan");
+    document.getElementById("fGo").onclick = () => {
+      const k = document.getElementById("fKanal").value.trim();
+      if (!k) return;
+      const q = new URLSearchParams({ kanal: k, wort: document.getElementById("fWort").value.trim() || "forever" });
+      const s = Number(document.getElementById("fSperre").value) || 0;
+      if (s > 0) q.set("sperre", s);
+      location.search = q.toString();
+    };
+    return;
+  }
+  if (P.has("obs")) document.body.classList.add("obs");
+
+  const words = (P.get("wort") || "forever").split(",").map(w => w.trim()).filter(Boolean);
+  const cooldown = (Number(P.get("sperre")) || 0) * 1000;
+  const oncePerMsg = P.has("einmal");
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Jede Schreibweise: Groß/klein egal, auch mitten im Wort (z. B. #WoWForever, FOREVERRR)
+  const regs = words.map(w => new RegExp(reEsc(w), "gi"));
+
+  const KEY = "chat-zaehler:" + kanal + ":" + words.join(",").toLowerCase();
+  let st = { counts: {}, users: {}, last: [] };
+  try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+  const lastHit = {};
+
+  // Anzeige
+  const box = document.getElementById("counters");
+  box.innerHTML = words.map((w, i) => `<div class="ctr" id="c${i}"><div class="w">${esc(w)}</div><div class="n">0</div></div>`).join("");
+  function render(bumpIdx) {
+    words.forEach((w, i) => {
+      const el = document.getElementById("c" + i);
+      el.querySelector(".n").textContent = (st.counts[w.toLowerCase()] || 0).toLocaleString("de-DE");
+      if (i === bumpIdx) { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
+    });
+    const top = Object.entries(st.users).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    document.getElementById("top").innerHTML = top.length ? top.map(([n, c]) => `<div><b>${esc(n)}</b> <span>${c}×</span></div>`).join("") : "<span>Noch niemand</span>";
+    document.getElementById("log").innerHTML = st.last.length ? st.last.map(r =>
+      `<div class="row"><span style="color:#9aa0a6">${esc(r.time)}</span> <b>${esc(r.name)}</b> ${r.html}</div>`).join("") : '<div class="empty">Warte auf Chat …</div>';
+  }
+
+  function onMessage(name, text, isMod) {
+    if (isMod && /^!zaehler\s+reset\b/i.test(text)) { resetAll(); return; }
+    const now = Date.now();
+    let hitAny = false, bumpIdx = -1;
+    regs.forEach((re, i) => {
+      const m = text.match(re);
+      if (!m) return;
+      const k = name.toLowerCase() + "|" + i;
+      if (cooldown && lastHit[k] && now - lastHit[k] < cooldown) return;
+      lastHit[k] = now;
+      const n = oncePerMsg ? 1 : m.length;
+      const w = words[i].toLowerCase();
+      st.counts[w] = (st.counts[w] || 0) + n;
+      st.users[name] = (st.users[name] || 0) + n;
+      hitAny = true; bumpIdx = i;
+    });
+    if (!hitAny) return;
+    let html = esc(text);
+    regs.forEach(re => { html = html.replace(new RegExp(re.source, "gi"), x => `<mark>${x}</mark>`); });
+    st.last.unshift({ name, html, time: new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) });
+    st.last = st.last.slice(0, 30);
+    save(); render(bumpIdx);
+  }
+
+  function resetAll() { st = { counts: {}, users: {}, last: [] }; save(); render(); }
+  document.getElementById("reset").onclick = () => { if (confirmReset()) resetAll(); };
+  function confirmReset() { const b = document.getElementById("reset"); if (b.dataset.sure) { delete b.dataset.sure; b.textContent = "Alle Zähler auf 0"; return true; }
+    b.dataset.sure = 1; b.textContent = "Sicher? Nochmal klicken"; setTimeout(() => { delete b.dataset.sure; b.textContent = "Alle Zähler auf 0"; }, 3000); return false; }
+  document.getElementById("minus").onclick = () => {
+    const w = words[0].toLowerCase(); st.counts[w] = Math.max(0, (st.counts[w] || 0) - 1); save(); render();
+  };
+  document.getElementById("copy").onclick = () => {
+    const t = words.map(w => `${w}: ${st.counts[w.toLowerCase()] || 0}`).join(" · ");
+    navigator.clipboard && navigator.clipboard.writeText(t);
+  };
+  window.addEventListener("storage", e => { if (e.key === KEY) { try { st = JSON.parse(e.newValue) || st; } catch (x) {} render(); } });
+
+  // Twitch-Chat ohne Login (anonym, nur lesen)
+  const status = document.getElementById("status");
+  function setStatus(txt, err) { status.className = "status" + (err ? " err" : ""); status.innerHTML = txt; }
+  function parseTags(raw) { const o = {}; raw.split(";").forEach(p => { const i = p.indexOf("="); o[p.slice(0, i)] = p.slice(i + 1); }); return o; }
+  let delay = 1000;
+  function connect() {
+    const ws = new WebSocket("wss://irc-ws.chat.twitch.tv:443");
+    ws.onopen = () => {
+      ws.send("CAP REQ :twitch.tv/tags");
+      ws.send("PASS SCHMOOPIIE");
+      ws.send("NICK justinfan" + Math.floor(10000 + Math.random() * 80000));
+      ws.send("JOIN #" + kanal);
+    };
+    ws.onmessage = ev => {
+      for (const line of ev.data.split("\r\n")) {
+        if (!line) continue;
+        if (line.startsWith("PING")) { ws.send("PONG :tmi.twitch.tv"); continue; }
+        if (line.includes(" JOIN #" + kanal)) { delay = 1000; setStatus(`Verbunden mit <b>#${esc(kanal)}</b> · zählt: ${words.map(esc).join(", ")}${cooldown ? ` · Sperre ${cooldown / 1000} s` : ""}`); }
+        const m = line.match(/^(?:@(\S+) )?:([^!]+)!\S+ PRIVMSG #\S+ :(.*)$/);
+        if (!m) continue;
+        const tags = m[1] ? parseTags(m[1]) : {};
+        const name = tags["display-name"] || m[2];
+        const badges = tags.badges || "";
+        const isMod = tags.mod === "1" || /broadcaster\//.test(badges);
+        let text = m[3];
+        if (text.startsWith("\u0001ACTION ")) text = text.slice(8, -1);
+        onMessage(name, text, isMod);
+      }
+    };
+    ws.onclose = () => { setStatus(`Verbindung weg – neuer Versuch in ${Math.round(delay / 1000)} s …`, true); setTimeout(connect, delay); delay = Math.min(delay * 2, 30000); };
+  }
+  render();
+  if (P.has("demo")) {
+    setStatus("Demo");
+    const demo = [["Kalle", "WoW Forever ist so gut"], ["Mira", "forever forever FOREVER"], ["Tom", "gg"], ["Jana", "#WoWForever hype"]];
+    let i = 0; setInterval(() => { const d = demo[i++ % demo.length]; onMessage(d[0], d[1], false); }, 1500);
+  } else connect();
+})();
+</script>
+</body>
+</html>
