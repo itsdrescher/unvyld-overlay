@@ -9,7 +9,7 @@
   /* Chat-Wortzähler für jeden Twitch-Kanal – liest den Chat ohne Login mit.
      zaehler.html?kanal=NAME&wort=forever            (mehrere Wörter: &wort=forever,gg)
      &sperre=30   jeder Zuschauer zählt höchstens alle 30 s
-     &einmal      pro Nachricht höchstens 1 (statt jedes Vorkommen)
+     &jedes       jedes Vorkommen zählt (Standard: höchstens 1 pro Nachricht)
      &obs         durchsichtig und kompakt für OBS (Browserquelle z. B. 500 × 140)
      Zurücksetzen: Knopf auf der Seite oder im Chat (Mods/Streamer): !zaehler reset */
   :root { --volt: #d4ff1e; --ink: #0c0d0f; --white: #f5f6f2; --muted: #9aa0a6; --line: #2a2d31;
@@ -94,7 +94,7 @@
 
   const words = (P.get("wort") || "forever").split(",").map(w => w.trim()).filter(Boolean);
   const cooldown = (Number(P.get("sperre")) || 0) * 1000;
-  const oncePerMsg = P.has("einmal");
+  const oncePerMsg = !P.has("jedes");   // Standard: 1 pro Nachricht · &jedes = jedes Vorkommen zählt
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // Jede Schreibweise: Groß/klein egal, auch mitten im Wort (z. B. #WoWForever, FOREVERRR)
